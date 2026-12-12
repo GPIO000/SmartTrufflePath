@@ -32,8 +32,8 @@ if (window.L) {
   L.Marker.prototype.options.icon = L.divIcon({
     className: "",
     html: "<div class=\"live-gps-dot\"></div>",
-    iconSize:,
-    iconAnchor:,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
     popupAnchor: [0, -10]
   });
 }
