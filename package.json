@@ -18,5 +18,10 @@
     "jsdom": "30.0.1",
     "vite": "8.2.1",
     "vitest": "4.1.10"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
   }
 }
