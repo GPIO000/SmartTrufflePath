@@ -1,3 +1,43 @@
+
+// Fix icona posizione live pulsante (no PNG esterni)
+if (window.L) {
+  const style = document.createElement("style");
+  style.textContent = `
+    .live-gps-dot {
+      width: 18px;
+      height: 18px;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgba(37, 99, 235, 0.8);
+      position: relative;
+    }
+    .live-gps-dot::after {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: -9px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.35);
+      animation: gpsPulse 1.8s infinite ease-out;
+    }
+    @keyframes gpsPulse {
+      0% { transform: scale(0.6); opacity: 0.9; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+  `;
+  document.head.appendChild(style);
+  L.Marker.prototype.options.icon = L.divIcon({
+    className: "",
+    html: "<div class=\"live-gps-dot\"></div>",
+    iconSize:,
+    iconAnchor:,
+    popupAnchor: [0, -10]
+  });
+}
+
 import * as TruffleStorage from './storage-sync.js';
 import { updateWeatherMoon, updateWeatherMoonComparison, calcMoonPhase } from './weather-moon.js';
 import {
