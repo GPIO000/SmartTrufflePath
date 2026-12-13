@@ -1031,8 +1031,11 @@ textarea:focus-visible {
 .wm-forecast-table tbody tr:last-child td {
     border-bottom: none;
 }
-/* Nasconde forzatamente il tasto installa su Capacitor / WebView */
+/* Nasconde forzatamente i tasti Installa App e Condividi App su Capacitor */
 #btn-installa-app,
-#app-installata-badge {
+#app-installata-badge,
+#btn-condividi-app,
+[onclick*="shareAppUrl"],
+[data-action*="shareApp"] {
     display: none !important;
 }
