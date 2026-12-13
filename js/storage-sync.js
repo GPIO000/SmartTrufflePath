@@ -613,3 +613,62 @@ document.addEventListener('click', async (e) => {
     }
   }, true);
 })();
+// ============================================================================
+// SCHERMATA PRIVACY POLICY & DISCLAIMER LEGALE (OBBLIGATORIO PER STORE)
+// ============================================================================
+(function() {
+  function mostraPrivacyPolicy() {
+    // Rimuove eventuale modale già aperta
+    const esistente = document.getElementById('modal-privacy-store');
+    if (esistente) esistente.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'modal-privacy-store';
+    modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;';
+
+    modal.innerHTML = `
+      <div style="background:#182219; color:#f3f4f6; border:1px solid #4b5563; border-radius:12px; max-width:520px; width:100%; max-height:85vh; overflow-y:auto; padding:20px; font-family:sans-serif; line-height:1.45; font-size:13.5px;">
+        <h2 style="margin-top:0; color:#86efac; font-size:18px; border-bottom:1px solid #374151; padding-bottom:8px;">
+          🛡️ Privacy Policy & Note Legali
+        </h2>
+        
+        <p><strong style="color:#fcd34d;">1. Disclaimer di Non Affiliazione Governativa:</strong><br>
+        <strong>Smart Truffle Path</strong> è un'applicazione privata indipendente e <strong>NON rappresenta, né è affiliata o autorizzata da alcun ente governativo</strong>, Ministero, Regione, Comune o Agenzia delle Entrate. I riferimenti normativi (Legge 145/2018, modelli F24 ELIDE, PagoPA e calendari regionali) hanno scopo esclusivamente informativo e di supporto organizzativo per l'utente.</p>
+
+        <p><strong style="color:#86efac;">2. Archiviazione Locale dei Dati (Local-First):</strong><br>
+        Tutti i dati inseriti dall'utente (coordinate delle tartufaie, punti GPS, anagrafica, codice fiscale, numero tesserino, ricevute di cessione, dati del cane e polizze) vengono salvati <strong>esclusivamente nella memoria locale del dispositivo</strong>. Nessun dato personale o posizione viene inviato o archiviato su server proprietari esterni.</p>
+
+        <p><strong style="color:#86efac;">3. Utilizzo della Posizione GPS e Mappe:</strong><br>
+        L'accesso al GPS in tempo reale è utilizzato unicamente per mostrare la posizione sulla mappa, calcolare il percorso verso l'auto/tartufaie, inviare eventuali messaggi SOS scelti dall'utente e identificare la Regione/Comune tramite il servizio esterno <em>OpenStreetMap / Nominatim</em> (invio delle sole coordinate anonime).</p>
+
+        <p><strong style="color:#86efac;">4. Diritti e Cancellazione dei Dati:</strong><br>
+        L'utente mantiene il pieno controllo dei propri dati e può esportarli, eseguirne il backup o cancellarli definitivamente in qualsiasi momento dal menu dell'app o disinstallando l'applicazione.</p>
+
+        <button id="chiudi-privacy-store" style="width:100%; margin-top:12px; padding:12px; background:#2c3e2d; color:#fff; border:1px solid #86efac; border-radius:8px; font-weight:bold; font-size:14px; cursor:pointer;">
+          Chiudi Informativa
+        </button>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+    document.getElementById('chiudi-privacy-store').onclick = () => modal.remove();
+  }
+
+  // Aggiunge automaticamente il pulsante "Privacy & Note Legali" nel menu laterale o nella schermata Info/Backup
+  function inserisciTastoPrivacy() {
+    if (document.getElementById('btn-privacy-store-link')) return;
+    const targetMenu = document.querySelector('#app-drawer .drawer-content, #app-drawer, nav');
+    if (targetMenu) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-privacy-store-link';
+      btn.type = 'button';
+      btn.innerHTML = '🛡️ Privacy Policy & Note Legali';
+      btn.style.cssText = 'display:block; width:92%; margin:12px auto; padding:10px 12px; background:#1f2920; color:#86efac; border:1px solid #3f6212; border-radius:8px; text-align:left; font-size:13px; font-weight:bold;';
+      btn.onclick = mostraPrivacyPolicy;
+      targetMenu.appendChild(btn);
+    }
+  }
+
+  window.addEventListener('load', () => setTimeout(inserisciTastoPrivacy, 1000));
+  document.addEventListener('click', () => setTimeout(inserisciTastoPrivacy, 300));
+})();
