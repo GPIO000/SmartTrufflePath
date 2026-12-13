@@ -2,4 +2,7 @@
   "appId": "com.gpio000.smarttrufflepath",
   "appName": "SmartTrufflePath",
   "webDir": "dist"
+  "server": {
+    "androidScheme": "https"
+}
 }
