@@ -421,3 +421,195 @@ document.addEventListener('click', async (e) => {
     }
   }
 }, true); // 'true' intercetta il click PRIMA che parta il codice vecchio che si blocca
+// ============================================================================
+// OTTIMIZZAZIONE GPS & CACHE NOMINATIM (EVITA BLOCCO OPENSTREETMAP E RISPARMIA BATTERIA)
+// ============================================================================
+(function() {
+  const originalFetch = window.fetch;
+  let ultimaLat = null;
+  let ultimoLng = null;
+  let ultimoTimestamp = 0;
+  let ultimaRispostaJson = null;
+
+  // Calcola distanza in metri tra due coordinate GPS
+  function distanzaMetri(lat1, lon1, lat2, lon2) {
+    const R = 6371e3;
+    const p1 = lat1 * Math.PI / 180;
+    const p2 = lat2 * Math.PI / 180;
+    const dp = (lat2 - lat1) * Math.PI / 180;
+    const dl = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dp / 2) * Math.sin(dp / 2) +
+              Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  window.fetch = async function(resource, options) {
+    const url = typeof resource === 'string' ? resource : (resource && resource.url ? resource.url : '');
+
+    // Intercetta solo le chiamate di geocodifica inversa a OpenStreetMap
+    if (url.includes('nominatim.openstreetmap.org/reverse')) {
+      try {
+        const urlObj = new URL(url);
+        const lat = parseFloat(urlObj.searchParams.get('lat'));
+        const lng = parseFloat(urlObj.searchParams.get('lon'));
+        const adesso = Date.now();
+
+        if (!isNaN(lat) && !isNaN(lng) && ultimaRispostaJson) {
+          const metriSpostati = distanzaMetri(ultimaLat, ultimoLng, lat, lng);
+          const secondiPassati = (adesso - ultimoTimestamp) / 1000;
+
+          // Se ti sei spostato meno di 500 metri e sono passati meno di 180 secondi, usa la cache
+          if (metriSpostati < 500 && secondiPassati < 180) {
+            return new Response(JSON.stringify(ultimaRispostaJson), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' }
+            });
+          }
+        }
+
+        // Aggiunge l'intestazione User-Agent richiesta dalle regole ufficiali di OpenStreetMap
+        const nuoveOpzioni = Object.assign({}, options);
+        nuoveOpzioni.headers = Object.assign({}, nuoveOpzioni.headers, {
+          'User-Agent': 'SmartTrufflePathApp/1.0'
+        });
+
+        const risposta = await originalFetch.call(this, resource, nuoveOpzioni);
+        if (risposta.ok) {
+          const clone = risposta.clone();
+          ultimaRispostaJson = await clone.json();
+          ultimaLat = lat;
+          ultimoLng = lng;
+          ultimoTimestamp = adesso;
+        }
+        return risposta;
+      } catch (err) {
+        return originalFetch.call(this, resource, options);
+      }
+    }
+
+    return originalFetch.call(this, resource, options);
+  };
+})();
+// ============================================================================
+// SOSTITUZIONE WINDOW.PRINT() CON GENERAZIONE E CONDIVISIONE PDF SU ANDROID
+// ============================================================================
+(function() {
+  const originalPrint = window.print;
+
+  window.print = async function() {
+    const isCapacitor = !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem);
+    if (!isCapacitor) {
+      return originalPrint.call(this); // Su PC apre la normale finestra di stampa
+    }
+
+    const { Filesystem, Share } = window.Capacitor.Plugins;
+
+    // Cerca il contenitore principale della ricevuta o del modulo aperto
+    const areaStampa = document.querySelector('#ricevuta-preview, .print-area, #module-content, main, body');
+    const nomeFileBase = `documento_truffle_${new Date().toISOString().slice(0,10)}`;
+
+    try {
+      // Caso 1: Se la libreria html2pdf è caricata nell'app, crea un vero file .pdf
+      if (typeof window.html2pdf !== 'undefined') {
+        const opt = {
+          margin: 10,
+          filename: `${nomeFileBase}.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        // Genera il PDF in formato Base64
+        const pdfBase64 = await window.html2pdf().set(opt).from(areaStampa).outputPdf('datauristring');
+        const soloBase64 = pdfBase64.split(',')[1];
+
+        const res = await Filesystem.writeFile({
+          path: `SmartTrufflePath/documenti/${nomeFileBase}.pdf`,
+          data: soloBase64,
+          directory: 'DOCUMENTS',
+          recursive: true
+        });
+
+        await Share.share({
+          title: 'Condividi Documento PDF',
+          url: res.uri
+        });
+        return;
+      }
+
+      // Caso 2: Se html2pdf non è presente, crea un documento HTML impaginato e condivisibile
+      const htmlCompleto = `<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>${nomeFileBase}</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; color: #111; }
+  button, .no-print { display: none !important; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+</style>
+</head>
+<body>${areaStampa ? areaStampa.innerHTML : document.body.innerHTML}</body>
+</html>`;
+
+      const res = await Filesystem.writeFile({
+        path: `SmartTrufflePath/documenti/${nomeFileBase}.html`,
+        data: htmlCompleto,
+        directory: 'DOCUMENTS',
+        encoding: 'utf8',
+        recursive: true
+      });
+
+      await Share.share({
+        title: 'Condividi Ricevuta / Report',
+        url: res.uri
+      });
+
+    } catch (err) {
+      alert("❌ Errore durante la preparazione del documento: " + err.message);
+    }
+  };
+})();
+// ============================================================================
+// GESTIONE TASTO INDIETRO ANDROID & APERTURA CHIAMATE / SMS / WHATSAPP
+// ============================================================================
+(function() {
+  // 1. Gestione Tasto Fisico "Indietro" di Android
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+    const { App } = window.Capacitor.Plugins;
+
+    App.addListener('backButton', () => {
+      // Se il menu laterale (drawer) è aperto, lo chiude
+      const drawer = document.querySelector('.drawer.open, #app-drawer.open, [data-drawer-open="true"]');
+      if (drawer) {
+        drawer.classList.remove('open');
+        return;
+      }
+
+      // Se c'è una finestra modale o un modulo aperto sopra la mappa, lo chiude
+      const closeBtn = document.querySelector('.modal.active .close-btn, #module-panel.active button[aria-label="Chiudi"], .module-close-btn');
+      if (closeBtn) {
+        closeBtn.click();
+        return;
+      }
+
+      // Altrimenti, se sei già sulla mappa principale, chiede conferma prima di uscire
+      if (confirm("Vuoi uscire da Smart Truffle Path?")) {
+        App.exitApp();
+      }
+    });
+  }
+
+  // 2. Garantisce che i link tel:, sms: e WhatsApp aprano le app esterne senza blocchi nella WebView
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="tel:"], a[href^="sms:"], a[href*="wa.me"], a[href*="whatsapp.com"]');
+    if (!link) return;
+
+    const href = link.getAttribute('href');
+    if (href && window.Capacitor) {
+      e.preventDefault();
+      window.open(href, '_system');
+    }
+  }, true);
+})();
