@@ -210,7 +210,47 @@ const MAP_TILE_LAYER_MIN_ZOOM = 0;
 const map = L.map('map', { zoomControl: false }).setView([41.8719, 12.5674], 6);
 const mapContainer = map.getContainer();
 L.control.zoom({ position: 'topright' }).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: MAP_TILE_LAYER_MAX_ZOOM, attribution: '© OpenStreetMap' }).addTo(map);
+const OfflineCacheTileLayer = L.TileLayer.extend({
+    createTile: function (coords, done) {
+        const tile = document.createElement('img');
+        const url = this.getTileUrl(coords);
+        tile.setAttribute('role', 'presentation');
+        tile.alt = '';
+
+        caches.open('smarttruffle-map-offline')
+            .then((cache) => cache.match(url, { ignoreSearch: true }))
+            .then((cached) => cached || caches.match(url, { ignoreSearch: true }))
+            .then((response) => {
+                if (response) return response.blob();
+                return fetch(url).then((netRes) => {
+                    if (!netRes.ok) throw new Error('Tile non disponibile');
+                    return netRes.blob();
+                });
+            })
+            .then((blob) => {
+                const objUrl = URL.createObjectURL(blob);
+                tile.onload = () => {
+                    URL.revokeObjectURL(objUrl);
+                    done(null, tile);
+                };
+                tile.onerror = (err) => {
+                    URL.revokeObjectURL(objUrl);
+                    done(err, tile);
+                };
+                tile.src = objUrl;
+            })
+            .catch((err) => done(err, tile));
+
+        return tile;
+    }
+});
+
+new OfflineCacheTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: MAP_TILE_LAYER_MAX_ZOOM,
+    minZoom: MAP_TILE_LAYER_MIN_ZOOM,
+    attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
 const OFFLINE_REGIONI_PREFERITE_KEY = 'offline_regioni_preferite';
 const OFFLINE_MAP_CACHE_NAME = 'smarttruffle-map-offline';
 const OFFLINE_MAP_MIN_ZOOM = 6;
