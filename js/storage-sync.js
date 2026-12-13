@@ -304,3 +304,120 @@
   }
 
 export { init, saveAutomaticBackupSnapshot, getLatestAutomaticBackupSnapshot, getLatestAutomaticBackupSnapshotAsync, getAutomaticBackupStatus, setDataChangeListener, notifyDataChange, saveDirectoryHandle, loadDirectoryHandle, setItemSilent, removeItemSilent };
+// ============================================================================
+// GESTIONE NATIVA ANDROID (CAPACITOR) PER I PULSANTI DI BACKUP E CSV
+// ============================================================================
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  
+  const testo = (btn.innerText || '').trim();
+  const isCapacitor = !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem);
+  if (!isCapacitor) return; // Su browser PC lascia funzionare il codice originale
+
+  const { Filesystem, Share } = window.Capacitor.Plugins;
+
+  // Funzione interna per scrivere nella cartella Documenti/SmartTrufflePath/file backup
+  async function scriviFileAndroid(nomeFile, contenuto) {
+    const percorso = `SmartTrufflePath/file backup/${nomeFile}`;
+    const res = await Filesystem.writeFile({
+      path: percorso,
+      data: contenuto,
+      directory: 'DOCUMENTS',
+      encoding: 'utf8',
+      recursive: true
+    });
+    
+    // Aggiorna le scritte di stato nella schermata
+    const elDest = document.getElementById('local-backup-destination');
+    const elStatus = document.getElementById('local-backup-status');
+    if (elDest) elDest.innerText = 'Percorso backup registrato: Documenti/SmartTrufflePath/file backup';
+    if (elStatus) elStatus.innerText = `Stato ultimo backup automatico: Salvato (${nomeFile})`;
+
+    alert(`✔ File salvato con successo in:\nDocumenti / SmartTrufflePath / file backup / ${nomeFile}`);
+    if (confirm("Vuoi anche inviarlo su WhatsApp / Google Drive / Email?")) {
+      await Share.share({ title: nomeFile, url: res.uri });
+    }
+  }
+
+  // 1. TASTO VIOLA: Imposta Cartella Backup
+  if (testo.includes('Imposta Cartella Backup')) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const elDest = document.getElementById('local-backup-destination');
+    if (elDest) elDest.innerText = 'Percorso backup registrato: Documenti/SmartTrufflePath/file backup';
+    alert("✔ Cartella di sistema impostata su:\nDocumenti / SmartTrufflePath / file backup\n\nOra puoi usare 'Salva Backup Ora'.");
+  }
+
+  // 2. TASTO BLU: Salva Backup Ora
+  else if (testo.includes('Salva Backup Ora')) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    try {
+      const dati = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && !k.startsWith('local_auto_backup')) {
+          dati[k] = localStorage.getItem(k);
+        }
+      }
+      const nomeFile = `backup_truffle_${new Date().toISOString().slice(0,10)}.json`;
+      await scriviFileAndroid(nomeFile, JSON.stringify(dati, null, 2));
+    } catch (err) {
+      alert("❌ Errore salvataggio backup: " + err.message);
+    }
+  }
+
+  // 3. TASTO VERDE IN ALTO: Scarica Contabilità in CSV
+  else if (testo.includes('Scarica Contabilità in CSV')) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    try {
+      const storico = JSON.parse(localStorage.getItem('storico_vendite') || '[]');
+      if (storico.length === 0) {
+        alert("Nessuna vendita registrata da esportare.");
+        return;
+      }
+      let csv = "\uFEFFData,Acquirente,Specie,Peso (g),Importo (€),Regime\n";
+      storico.forEach(r => {
+        csv += `"${r.data || ''}","${(r.acquirente || '').replace(/"/g, '""')}","${(r.specie || '').replace(/"/g, '""')}",${r.peso || 0},${r.importo || 0},"${r.regime || 'sostitutiva'}"\n`;
+      });
+      const nomeFile = `contabilita_tartufi_${new Date().toISOString().slice(0,10)}.csv`;
+      await scriviFileAndroid(nomeFile, csv);
+    } catch (err) {
+      alert("❌ Errore esportazione CSV: " + err.message);
+    }
+  }
+
+  // 4. TASTO ARANCIONE: Archivia & Pulisci Anno Precedente
+  else if (testo.includes('Archivia & Pulisci Anno Precedente')) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const annoPrec = new Date().getFullYear() - 1;
+    if (!confirm(`Vuoi salvare il backup dell'anno ${annoPrec} nella cartella Documenti e rimuovere i vecchi record dall'app?`)) return;
+    
+    try {
+      const vendite = JSON.parse(localStorage.getItem('storico_vendite') || '[]');
+      const raccolta = JSON.parse(localStorage.getItem('storico_raccolta_giornaliera') || '[]');
+      const spese = JSON.parse(localStorage.getItem('spese_list') || '[]');
+
+      const isAnnoPrec = (d) => d && String(d).includes(String(annoPrec));
+      const archivio = {
+        anno: annoPrec,
+        vendite: vendite.filter(x => isAnnoPrec(x.data)),
+        raccolta: raccolta.filter(x => isAnnoPrec(x.data)),
+        spese: spese.filter(x => isAnnoPrec(x.data))
+      };
+
+      const nomeFile = `archivio_anno_${annoPrec}.json`;
+      await scriviFileAndroid(nomeFile, JSON.stringify(archivio, null, 2));
+
+      // Pulisce i dati dell'anno precedente lasciando intatto l'anno corrente
+      localStorage.setItem('storico_vendite', JSON.stringify(vendite.filter(x => !isAnnoPrec(x.data))));
+      localStorage.setItem('storico_raccolta_giornaliera', JSON.stringify(raccolta.filter(x => !isAnnoPrec(x.data))));
+      localStorage.setItem('spese_list', JSON.stringify(spese.filter(x => !isAnnoPrec(x.data))));
+    } catch (err) {
+      alert("❌ Errore archiviazione annuale: " + err.message);
+    }
+  }
+}, true); // 'true' intercetta il click PRIMA che parta il codice vecchio che si blocca
