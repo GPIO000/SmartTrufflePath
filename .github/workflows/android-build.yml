@@ -27,8 +27,16 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+          ./gradlew bundleRelease
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SmartTrufflePath-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload AAB per Google Play Store
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartTrufflePath-Store-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
