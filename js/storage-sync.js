@@ -672,3 +672,84 @@ document.addEventListener('click', async (e) => {
   window.addEventListener('load', () => setTimeout(inserisciTastoPrivacy, 1000));
   document.addEventListener('click', () => setTimeout(inserisciTastoPrivacy, 300));
 })();
+// ============================================================================
+// FIX GRAFICO TASTO "TORNA ALLA MAPPA" & NAVIGAZIONE TASTO INDIETRO ANDROID
+// ============================================================================
+(function() {
+  // 1. Risolve la sovrapposizione tra "Torna alla Mappa" e il punto interrogativo rosso (?)
+  const styleFix = document.createElement('style');
+  styleFix.textContent = `
+    header button, .top-bar button, #module-header button {
+      font-size: 13px !important;
+      padding: 6px 8px !important;
+      white-space: nowrap !important;
+      max-width: 42vw !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+  `;
+  document.head.appendChild(styleFix);
+
+  // Funzione che accorcia leggermente "Torna alla Mappa" su schermi piccoli per evitare sovrapposizioni
+  function sistemaTestoTastoMappa() {
+    document.querySelectorAll('button, a').forEach(el => {
+      if (el.textContent && el.textContent.includes('Torna alla Mappa') && window.innerWidth < 420) {
+        el.textContent = '← Mappa';
+      }
+    });
+  }
+  window.addEventListener('load', sistemaTestoTastoMappa);
+  document.addEventListener('click', () => setTimeout(sistemaTestoTastoMappa, 100));
+
+  // 2. Gestione reale del tasto fisico "Indietro" di Android (torna alla mappa prima di uscire)
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+    const { App } = window.Capacitor.Plugins;
+
+    // Rimuove eventuali listener precedenti e registra quello completo
+    App.removeAllListeners().then(() => {
+      App.addListener('backButton', () => {
+        // A. Se è aperta la finestra Privacy Policy, la chiude
+        const modalPrivacy = document.getElementById('modal-privacy-store');
+        if (modalPrivacy) {
+          modalPrivacy.remove();
+          return;
+        }
+
+        // B. Se c'è una qualsiasi finestra modale visibile, la chiude
+        const modaliAperte = Array.from(document.querySelectorAll('.modal, [role="dialog"]')).filter(
+          el => el.offsetParent !== null && getComputedStyle(el).display !== 'none'
+        );
+        if (modaliAperte.length > 0) {
+          const btnChiudi = modaliAperte[modaliAperte.length - 1].querySelector('button');
+          if (btnChiudi) { btnChiudi.click(); return; }
+        }
+
+        // C. Se il menu laterale (drawer) è aperto, lo chiude
+        const drawerAperto = document.querySelector('#app-drawer.open, .drawer.open, [data-drawer-open="true"]');
+        if (drawerAperto) {
+          drawerAperto.classList.remove('open');
+          const overlay = document.querySelector('.drawer-overlay.active, #drawer-backdrop');
+          if (overlay) overlay.click();
+          return;
+        }
+
+        // D. Se sei in una scheda interna, cerca il pulsante "Torna alla Mappa" (o "← Mappa") visibile e lo clicca!
+        const tastoTornaMappa = Array.from(document.querySelectorAll('button, a')).find(el => {
+          const txt = (el.textContent || '').trim();
+          const isVisibile = el.offsetParent !== null && getComputedStyle(el).display !== 'none';
+          return isVisibile && (txt.includes('Torna alla Mappa') || txt === '← Mappa');
+        });
+
+        if (tastoTornaMappa) {
+          tastoTornaMappa.click();
+          return;
+        }
+
+        // E. Se sei già sulla Mappa principale (nessuna scheda aperta), chiede conferma prima di uscire
+        if (confirm("Vuoi uscire da Smart Truffle Path?")) {
+          App.exitApp();
+        }
+      });
+    });
+  }
+})();
