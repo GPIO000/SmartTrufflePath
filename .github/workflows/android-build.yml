@@ -16,7 +16,9 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm run build
+          rm -rf www && cp -r dist www
           npx cap sync android
+          
       - name: Setup Java JDK
         uses: actions/setup-java@v4
         with:
