@@ -148,21 +148,36 @@
         reason,
         data
       };
-      const serialized = JSON.stringify(snapshot);
-      if (localStorageOriginals) {
-        localStorageOriginals.setItem(AUTO_BACKUP_SNAPSHOT_KEY, serialized);
-        await putEntry(AUTO_BACKUP_SNAPSHOT_KEY, serialized);
-      } else {
-        localStorage.setItem(AUTO_BACKUP_SNAPSHOT_KEY, serialized);
-      }
-      setAutomaticBackupStatus({
-        ok: true,
-        message: 'Backup automatico locale aggiornato',
-        savedAt: snapshot.savedAt,
-        reason
+      const serialized = JSON.stringify(snapshot, null, 2);
+    if (localStorageOriginals) {
+      localStorageOriginals.setItem(AUTO_BACKUP_SNAPSHOT_KEY, serialized);
+      await putEntry(AUTO_BACKUP_SNAPSHOT_KEY, serialized);
+    } else {
+      localStorage.setItem(AUTO_BACKUP_SNAPSHOT_KEY, serialized);
+    }
+
+    let percorsoMessaggio = 'Backup automatico locale aggiornato';
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+      const { Filesystem } = window.Capacitor.Plugins;
+      const nomeFile = `backup_automatico_${new Date().toISOString().slice(0,10)}.json`;
+      await Filesystem.writeFile({
+        path: `SmartTrufflePath/file backup/${nomeFile}`,
+        data: serialized,
+        directory: 'DOCUMENTS',
+        encoding: 'utf8',
+        recursive: true
       });
-      return { ok: true, snapshot };
-    } catch (error) {
+      percorsoMessaggio = `Salvato in Documenti/SmartTrufflePath/file backup/${nomeFile}`;
+    }
+
+    setAutomaticBackupStatus({
+      ok: true,
+      message: percorsoMessaggio,
+      savedAt: snapshot.savedAt,
+      reason
+    });
+          return { ok: true, snapshot };
+  } catch (error) {
       setAutomaticBackupStatus({
         ok: false,
         message: error.message || 'Backup automatico locale fallito'
