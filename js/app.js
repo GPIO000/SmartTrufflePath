@@ -7849,4 +7849,30 @@ async function showGpsNavigationExplanationIfNeeded(destinationLabel) {
     } finally {
         localStorage.setItem(GPS_NAVIGATION_EXPLANATION_SEEN_KEY, 'true');
     }
+  async function salvaFileConCapacitor(contenuto, nomeFile, mimeType) {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+        const { Filesystem, Share } = window.Capacitor.Plugins;
+        try {
+            const risultato = await Filesystem.writeFile({
+                path: nomeFile,
+                data: contenuto,
+                directory: 'DOCUMENTS',
+                encoding: 'utf8'
+            });
+            alert("✔ File salvato nella cartella Documenti:\n" + nomeFile);
+            if (confirm("Vuoi anche inviarlo su WhatsApp / Google Drive?")) {
+                await Share.share({ title: nomeFile, url: risultato.uri });
+            }
+        } catch (err) {
+            alert("Errore salvataggio: " + err.message);
+        }
+    } else {
+        const blob = new Blob([contenuto], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nomeFile;
+        a.click();
+    }
+}
 }
