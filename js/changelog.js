@@ -1,4 +1,4 @@
-window.addEventListener('DOMContentLoaded', () => {
+function showWhatsNewModal() {
     const currentVersion = globalThis.SMARTTRUFFLE_CACHE_VERSION || '1.0.0';
     const lastSeenVersion = localStorage.getItem('smarttruffle_last_seen_version');
 
@@ -56,4 +56,11 @@ window.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('smarttruffle_last_seen_version', currentVersion);
         overlay.remove();
     });
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', showWhatsNewModal);
+} else {
+  showWhatsNewModal();
+}
+
