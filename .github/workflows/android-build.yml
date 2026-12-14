@@ -22,6 +22,10 @@ jobs:
             const notes = (process.env.COMMIT_MSG || "").split("\n").map(s => s.trim()).filter(Boolean);
             const content = `globalThis.SMARTTRUFFLE_CACHE_VERSION = ${JSON.stringify(process.env.APP_VERSION)};\nglobalThis.SMARTTRUFFLE_RELEASE_NOTES = ${JSON.stringify(notes)};\n`;
             fs.writeFileSync("js/cache-version.js", content);
+            if (fs.existsSync("public/js")) {
+              fs.writeFileSync("public/js/cache-version.js", content);
+              fs.copyFileSync("js/changelog.js", "public/js/changelog.js");
+            }
           '
           npm install --legacy-peer-deps
           npm run build
