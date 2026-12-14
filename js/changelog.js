@@ -6,10 +6,10 @@ window.addEventListener('DOMContentLoaded', () => {
     if (lastSeenVersion === currentVersion) return;
 
     // Modifica qui l'elenco dei miglioramenti prima di compilare una nuova release
-        const releaseNotes = [
-        '⚡ Risolto il caricamento lento delle mappe online',
-        '🗺️ Correzione apertura mappe offline senza connessione internet'
+    const releaseNotes = globalThis.SMARTTRUFFLE_RELEASE_NOTES || [
+      '⚡ Miglioramenti generali e ottimizzazione delle prestazioni'
     ];
+    
 
     // Crea la finestra modale "Novità"
     const overlay = document.createElement('div');
