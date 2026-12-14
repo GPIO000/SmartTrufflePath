@@ -218,10 +218,13 @@ const OfflineCacheTileLayer = L.TileLayer.extend({
     createTile: function (coords, done) {
         const tile = document.createElement('img');
         const url = this.getTileUrl(coords);
-                const canonicalUrl = url.replace(/\/\/[a-c]\./, '//');
+        const canonicalUrl = url.replace(/\/\/[a-c]\./, '//');
 
         tile.setAttribute('role', 'presentation');
         tile.alt = '';
+
+        tile.onload = () => done(null, tile);
+        tile.onerror = (err) => done(err, tile);
 
         mapCachePromise
             .then((cache) => {
@@ -231,26 +234,20 @@ const OfflineCacheTileLayer = L.TileLayer.extend({
             })
             .then((cachedResponse) => {
                 if (cachedResponse) {
-                    return cachedResponse.blob();
+                    return cachedResponse.blob().then((blob) => {
+                        const objUrl = URL.createObjectURL(blob);
+                        tile.onload = () => {
+                            URL.revokeObjectURL(objUrl);
+                            done(null, tile);
+                        };
+                        tile.src = objUrl;
+                    });
                 }
-                return fetch(url).then((netRes) => {
-                    if (!netRes.ok) throw new Error('Tile non disponibile');
-                    return netRes.blob();
-                });
+                tile.src = url;
             })
-            .then((blob) => {
-                const objUrl = URL.createObjectURL(blob);
-                tile.onload = () => {
-                    URL.revokeObjectURL(objUrl);
-                    done(null, tile);
-                };
-                tile.onerror = (err) => {
-                    URL.revokeObjectURL(objUrl);
-                    done(err, tile);
-                };
-                tile.src = objUrl;
-            })
-            .catch((err) => done(err, tile));
+            .catch(() => {
+                tile.src = url;
+            });
 
         return tile;
     }
