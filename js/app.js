@@ -7477,13 +7477,18 @@ async function runOfflineMapRecovery({
         if (stopBtn) stopBtn.style.display = visible ? 'block' : 'none';
     };
 
-    const getProgressEls = showProgress
-        ? () => ({
-            progressArea: document.getElementById('offline-progress-area'),
-            progressBar: document.getElementById('offline-progress-bar'),
-            progressText: document.getElementById('offline-progress-text')
-        })
-        : () => ({ progressArea: null, progressBar: null, progressText: null });
+    const getProgressEls = () => {
+    const progressArea = document.getElementById('offline-progress-area');
+    if (progressArea && progressArea.style.display === 'none') {
+      progressArea.style.display = 'block';
+    }
+    updateStopButtonVisibility(true);
+    return {
+      progressArea,
+      progressBar: document.getElementById('offline-progress-bar'),
+      progressText: document.getElementById('offline-progress-text')
+    };
+  };
 
     const { progressArea, progressBar, progressText } = getProgressEls();
     if (progressArea) progressArea.style.display = 'block';
