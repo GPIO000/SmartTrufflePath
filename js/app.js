@@ -398,7 +398,7 @@ async function updateOfflineMapRuntimeStatusIndicator() {
     if (cachedTileCount > 0) {
       renderStatus(`✅ Mappe offline attive (App Android). Tile disponibili in cache: ${cachedTileCount}. Stato rete: ${networkText}.`, OFFLINE_STATUS_COLOR_OK);
     } else {
-      renderStatus('⚠️ Cache mappe vuota: seleziona almeno una regione per scaricarla offline.', OFFLINE_STATUS_COLOR_WARN);
+      renderStatus('⚠️ Cache mappe vuota: seleziona almeno una regione per scaricarla offline.', '#f59e0b');
     }
     return;
   }
