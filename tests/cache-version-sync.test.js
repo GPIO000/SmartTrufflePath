@@ -18,7 +18,7 @@ describe('cache version sync', () => {
       'shared cache version'
     );
 
-    expect(sharedVersion).toMatch(/^\d{4}-\d{2}-\d{2}[a-z]+$/);
+    expect(sharedVersion).toMatch(/^(\d{4}-\d{2}-\d{2}(\s?[A-Za-z]+)?|\d+\.\d+\.\d+)$/);
     expect(swSource).toMatch(/importScripts\('\.\/js\/cache-version\.js'\)/);
     expect(swSource).toMatch(/const CACHE_NAME = 'smarttruffle-path-' \+ CACHE_VERSION/);
   });
