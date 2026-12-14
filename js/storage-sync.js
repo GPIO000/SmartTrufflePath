@@ -482,7 +482,7 @@ document.addEventListener('click', async (e) => {
           ultimoTimestamp = adesso;
         }
         return risposta;
-      } catch (err) {
+      } catch {
         return originalFetch.call(this, resource, options);
       }
     }
