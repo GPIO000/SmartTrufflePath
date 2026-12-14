@@ -215,48 +215,54 @@ const mapCachePromise = ('caches' in window)
     : Promise.resolve(null);
 
 const OfflineCacheTileLayer = L.TileLayer.extend({
-    createTile: function (coords, done) {
-        const tile = document.createElement('img');
-        const url = this.getTileUrl(coords);
-        const canonicalUrl = url.replace(/\/\/[a-c]\./, '//');
+  createTile: function (coords, done) {
+    const tile = document.createElement('img');
+    const url = this.getTileUrl(coords);
+    const canonicalUrl = url.replace(/\/\/[a-c]\./, '//');
 
-        tile.setAttribute('role', 'presentation');
-        tile.alt = '';
+    tile.setAttribute('role', 'presentation');
+    tile.alt = '';
 
-        tile.onload = () => done(null, tile);
-        tile.onerror = (err) => done(err, tile);
+    tile.onload = () => done(null, tile);
+    tile.onerror = (err) => done(err, tile);
 
-        mapCachePromise
-            .then((cache) => {
-                if (!cache) return null;
-                return cache.match(canonicalUrl, { ignoreSearch: true })
-                    .then((res) => res || cache.match(url, { ignoreSearch: true }));
-            })
-            .then((cachedResponse) => {
-                if (cachedResponse) {
-                    return cachedResponse.blob().then((blob) => {
-                        const objUrl = URL.createObjectURL(blob);
-                        tile.onload = () => {
-                            URL.revokeObjectURL(objUrl);
-                            done(null, tile);
-                        };
-                        tile.src = objUrl;
-                    });
-                }
-                tile.src = url;
-            })
-            .catch(() => {
-                tile.src = url;
-            });
+    mapCachePromise
+      .then((cache) => (cache ? cache.match(canonicalUrl, { ignoreSearch: true }) : null))
+      .then((cachedResponse) => {
+        if (cachedResponse) {
+          return cachedResponse.blob().then((blob) => {
+            const objUrl = URL.createObjectURL(blob);
+            tile.onload = () => {
+              URL.revokeObjectURL(objUrl);
+              done(null, tile);
+            };
+            tile.src = objUrl;
+          });
+        }
+        tile.src = url;
+        // Salva in cache in background per rendere istantaneo il prossimo passaggio
+        mapCachePromise.then((cache) => {
+          if (cache) {
+            fetch(url).then((res) => {
+              if (res && res.ok) cache.put(canonicalUrl, res.clone());
+            }).catch(() => {});
+          }
+        });
+      })
+      .catch(() => {
+        tile.src = url;
+      });
 
-        return tile;
-    }
+    return tile;
+  }
 });
 
 new OfflineCacheTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: MAP_TILE_LAYER_MAX_ZOOM,
-    minZoom: MAP_TILE_LAYER_MIN_ZOOM,
-    attribution: '&copy; OpenStreetMap'
+  maxZoom: MAP_TILE_LAYER_MAX_ZOOM,
+  minZoom: MAP_TILE_LAYER_MIN_ZOOM,
+  updateWhenIdle: true,
+  keepBuffer: 3,
+  attribution: '&copy; OpenStreetMap'
 }).addTo(map);
 
 const OFFLINE_REGIONI_PREFERITE_KEY = 'offline_regioni_preferite';
