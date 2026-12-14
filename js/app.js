@@ -392,6 +392,16 @@ async function updateOfflineMapRuntimeStatusIndicator() {
         cachedTileCount = 0;
     }
     if (requestId !== offlineMapStatusRenderRequestId) return;
+  const isCapacitorNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  if (isCapacitorNative) {
+    const networkText = navigator.onLine ? 'Online' : 'Offline';
+    if (cachedTileCount > 0) {
+      renderStatus(`✅ Mappe offline attive (App Android). Tile disponibili in cache: ${cachedTileCount}. Stato rete: ${networkText}.`, OFFLINE_STATUS_COLOR_OK);
+    } else {
+      renderStatus('⚠️ Cache mappe vuota: seleziona almeno una regione per scaricarla offline.', OFFLINE_STATUS_COLOR_WARN);
+    }
+    return;
+  }
 
     if (!registration) {
         if (lastServiceWorkerRegistrationError?.message) {
