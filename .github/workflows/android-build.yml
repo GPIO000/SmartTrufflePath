@@ -14,12 +14,19 @@ jobs:
           node-version: '24'
       - name: Install and sync
         run: |
-          APP_VERSION="1.0.${{ github.run_number }}"
-          echo "globalThis.SMARTTRUFFLE_CACHE_VERSION = '$APP_VERSION';" > js/cache-version.js
+          export APP_VERSION="1.0.${{ github.run_number }}"
+          node -e '
+          const fs = require("fs");
+          const { execSync } = require("child_process");
+          const notes = execSync("git log -1 --pretty=%B").toString().split("\n").map(s => s.trim()).filter(Boolean);
+          const content = `globalThis.SMARTTRUFFLE_CACHE_VERSION = ${JSON.stringify(process.env.APP_VERSION)};\nglobalThis.SMARTTRUFFLE_RELEASE_NOTES = ${JSON.stringify(notes)};\n`;
+          fs.writeFileSync("js/cache-version.js", content);
+          '
           npm install --legacy-peer-deps
           npm run build
           rm -rf www && cp -r dist www
           npx cap sync android
+
       - name: Setup Java JDK
         uses: actions/setup-java@v4
         with:
