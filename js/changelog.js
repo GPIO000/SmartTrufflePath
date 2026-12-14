@@ -6,10 +6,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (lastSeenVersion === currentVersion) return;
 
     // Modifica qui l'elenco dei miglioramenti prima di compilare una nuova release
-    const releaseNotes = [
-        '🗺️ Mappe offline funzionanti anche senza connessione internet',
-        '🚀 Rimossi i pulsanti web non necessari nella versione APK',
-        '🔄 Aggiornamento automatico della versione e firma fissa per non perdere i dati'
+        const releaseNotes = [
+        '⚡ Risolto il caricamento lento delle mappe online',
+        '🗺️ Correzione apertura mappe offline senza connessione internet'
     ];
 
     // Crea la finestra modale "Novità"
