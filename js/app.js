@@ -210,18 +210,29 @@ const MAP_TILE_LAYER_MIN_ZOOM = 0;
 const map = L.map('map', { zoomControl: false }).setView([41.8719, 12.5674], 6);
 const mapContainer = map.getContainer();
 L.control.zoom({ position: 'topright' }).addTo(map);
+const mapCachePromise = ('caches' in window)
+    ? caches.open('smarttruffle-map-offline')
+    : Promise.resolve(null);
+
 const OfflineCacheTileLayer = L.TileLayer.extend({
     createTile: function (coords, done) {
         const tile = document.createElement('img');
         const url = this.getTileUrl(coords);
+                const canonicalUrl = url.replace(/\/\/[a-c]\./, '//');
+
         tile.setAttribute('role', 'presentation');
         tile.alt = '';
 
-        caches.open('smarttruffle-map-offline')
-            .then((cache) => cache.match(url, { ignoreSearch: true }))
-            .then((cached) => cached || caches.match(url, { ignoreSearch: true }))
-            .then((response) => {
-                if (response) return response.blob();
+        mapCachePromise
+            .then((cache) => {
+                if (!cache) return null;
+                return cache.match(canonicalUrl, { ignoreSearch: true })
+                    .then((res) => res || cache.match(url, { ignoreSearch: true }));
+            })
+            .then((cachedResponse) => {
+                if (cachedResponse) {
+                    return cachedResponse.blob();
+                }
                 return fetch(url).then((netRes) => {
                     if (!netRes.ok) throw new Error('Tile non disponibile');
                     return netRes.blob();
