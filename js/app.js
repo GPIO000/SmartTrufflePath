@@ -222,12 +222,16 @@ const OfflineCacheTileLayer = L.TileLayer.extend({
 
     tile.setAttribute('role', 'presentation');
     tile.alt = '';
+    tile.referrerPolicy = 'no-referrer';
 
     tile.onload = () => done(null, tile);
     tile.onerror = (err) => done(err, tile);
 
     mapCachePromise
-      .then((cache) => (cache ? cache.match(canonicalUrl, { ignoreSearch: true }) : null))
+      .then((cache) => {
+        if (!cache) return null;
+        return cache.match(canonicalUrl).then((res) => res || cache.match(url));
+      })
       .then((cachedResponse) => {
         if (cachedResponse) {
           return cachedResponse.blob().then((blob) => {
@@ -240,14 +244,6 @@ const OfflineCacheTileLayer = L.TileLayer.extend({
           });
         }
         tile.src = url;
-        // Salva in cache in background per rendere istantaneo il prossimo passaggio
-        mapCachePromise.then((cache) => {
-          if (cache) {
-            fetch(url).then((res) => {
-              if (res && res.ok) cache.put(canonicalUrl, res.clone());
-            }).catch(() => {});
-          }
-        });
       })
       .catch(() => {
         tile.src = url;
@@ -260,8 +256,7 @@ const OfflineCacheTileLayer = L.TileLayer.extend({
 new OfflineCacheTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: MAP_TILE_LAYER_MAX_ZOOM,
   minZoom: MAP_TILE_LAYER_MIN_ZOOM,
-  updateWhenIdle: true,
-  keepBuffer: 3,
+  keepBuffer: 2,
   attribution: '&copy; OpenStreetMap'
 }).addTo(map);
 
