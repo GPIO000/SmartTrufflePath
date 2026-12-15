@@ -25,6 +25,7 @@ jobs:
             if (fs.existsSync("public/js")) {
               fs.writeFileSync("public/js/cache-version.js", content);
               fs.copyFileSync("js/changelog.js", "public/js/changelog.js");
+              fs.copyFileSync("js/app.js", "public/js/app.js");
             }
           '
           npm install --legacy-peer-deps
