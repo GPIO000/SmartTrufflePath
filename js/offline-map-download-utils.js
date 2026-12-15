@@ -354,7 +354,7 @@ async function downloadTileBatchesWithRecovery(levels = [], {
 }
 
 async function downloadTileWithRetry(cache, url, {
-    fetchImpl = (reqUrl, opts) => globalThis.fetch(reqUrl, { ...opts, referrerPolicy: 'no-referrer' }),
+  fetchImpl = globalThis.fetch,
   fetchMode,
   maxAttempts = TILE_MAX_ATTEMPTS,
   maxRetries,
@@ -388,7 +388,7 @@ async function downloadTileWithRetry(cache, url, {
     let stored = false;
     const primaryMode = fetchMode ?? 'cors';
     try {
-      const response = await fetchImpl(url, { mode: primaryMode, cache: 'no-store', referrerPolicy: 'no-referrer' });
+            const response = await fetchImpl(url, { mode: primaryMode, cache: 'no-store' });
       if (isValidDownloadedTileResponse(response, minValidSize, { allowOpaque: false })) {
         await cache.put(url, response.clone());
         stored = true;
@@ -403,7 +403,7 @@ async function downloadTileWithRetry(cache, url, {
       lastFailure = mergeTileDownloadFailureResult(lastFailure, buildTileDownloadFailureResult({ error }));
       if (shouldTryNoCorsFallback) {
         try {
-          const noCorsResponse = await fetchImpl(url, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer' });
+                  const noCorsResponse = await fetchImpl(url, { mode: 'no-cors', cache: 'no-store' });
           if (isValidDownloadedTileResponse(noCorsResponse, minValidSize, { allowOpaque: true })) {
             await cache.put(url, noCorsResponse.clone());
             stored = true;
