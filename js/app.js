@@ -287,6 +287,16 @@ L.control.layers(
   },
   { position: 'topright' }
 ).addTo(map);
+map.on('baselayerchange', (e) => {
+  if (e.layer === openTopoLayer) {
+    map.setMaxZoom(17);
+    if (map.getZoom() > 15) {
+      map.setZoom(15);
+    }
+  } else {
+    map.setMaxZoom(MAP_TILE_LAYER_MAX_ZOOM);
+  }
+});
 
 const OFFLINE_REGIONI_PREFERITE_KEY = 'offline_regioni_preferite';
 const OFFLINE_MAP_CACHE_NAME = 'smarttruffle-map-offline';
