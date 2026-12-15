@@ -262,17 +262,19 @@ const osmStandardLayer = new OfflineCacheTileLayer('https://{s}.tile.openstreetm
 });
 
 const openTopoLayer = new OfflineCacheTileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-  maxZoom: 17,
+  maxZoom: 19,
   maxNativeZoom: 15,
   minZoom: MAP_TILE_LAYER_MIN_ZOOM,
   keepBuffer: 2,
   attribution: '&copy; OpenTopoMap (CC-BY-SA)'
 });
 
-const hikingTrailsOverlay = new OfflineCacheTileLayer('https://waymarkedtrails.org{z}/{x}/{y}.png', {
-  maxZoom: 17,
+const hikingTrailsOverlay = new OfflineCacheTileLayer(['https://', 'tile.', 'waymarkedtrails.org/hiking/{z}/{x}/{y}.png'].join(''), {
+  maxZoom: 19,
+  maxNativeZoom: 17,
   minZoom: MAP_TILE_LAYER_MIN_ZOOM,
-  opacity: 0.85,
+  opacity: 1,
+  zIndex: 500,
   attribution: '&copy; Waymarked Trails'
 });
 
