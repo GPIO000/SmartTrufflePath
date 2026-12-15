@@ -7653,6 +7653,9 @@ async function runOfflineMapRecovery({
         const result = await downloadTileBatchesWithRecovery(coverage.urlsByZoom, {
             cache,
             downloadTileFn: downloadTileWithRetry,
+            downloadOptions: {
+          fetchImpl: (reqUrl, opts) => globalThis.fetch(reqUrl, { ...opts, referrerPolicy: 'no-referrer' })
+        },
             batchSize: OFFLINE_DOWNLOAD_BATCH_SIZE,
             quotaErrorsToAbort: OFFLINE_STORAGE_QUOTA_ERRORS_TO_ABORT,
             initialState,
