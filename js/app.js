@@ -254,7 +254,8 @@ const OfflineCacheTileLayer = L.TileLayer.extend({
 });
 
 const osmStandardLayer = new OfflineCacheTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: MAP_TILE_LAYER_MAX_ZOOM,
+  maxZoom: 19,
+  maxNativeZoom: 19,
   minZoom: MAP_TILE_LAYER_MIN_ZOOM,
   keepBuffer: 2,
   attribution: '&copy; OpenStreetMap'
@@ -276,6 +277,7 @@ const hikingTrailsOverlay = new OfflineCacheTileLayer('https://waymarkedtrails.o
 });
 
 osmStandardLayer.addTo(map);
+map.setMaxZoom(19);
 
 L.control.layers(
   {
@@ -287,6 +289,7 @@ L.control.layers(
   },
   { position: 'topright' }
 ).addTo(map);
+
 map.on('baselayerchange', (e) => {
   if (e.layer === openTopoLayer) {
     map.setMaxZoom(17);
@@ -294,7 +297,7 @@ map.on('baselayerchange', (e) => {
       map.setZoom(15);
     }
   } else {
-    map.setMaxZoom(MAP_TILE_LAYER_MAX_ZOOM);
+    map.setMaxZoom(19);
   }
 });
 
