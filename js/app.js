@@ -7213,7 +7213,7 @@ async function getOfflineMapCachedUrlsSet({ includeLegacy = false, validateSize 
         for (let i = 0; i < requests.length; i += OFFLINE_DOWNLOAD_BATCH_SIZE) {
             const batch = requests.slice(i, i + OFFLINE_DOWNLOAD_BATCH_SIZE);
             await Promise.all(batch.map(async (req) => {
-                if (!isOsmTileUrl(req.url)) return;
+                          if (!isOsmTileUrl(req.url) && !String(req.url || '').includes('opentopomap.org')) return;
                 try {
                     const response = await cache.match(req, { ignoreVary: true });
                     if (isValidCachedTileResponse(response)) {
@@ -7226,7 +7226,7 @@ async function getOfflineMapCachedUrlsSet({ includeLegacy = false, validateSize 
         }
     } else {
         for (const req of requests) {
-            if (isOsmTileUrl(req.url)) cachedUrls.add(normalizeOsmTileUrl(req.url));
+                    if (isOsmTileUrl(req.url) || String(req.url || '').includes('opentopomap.org')) cachedUrls.add(normalizeOsmTileUrl(req.url));
         }
     }
 
@@ -7681,13 +7681,13 @@ async function runOfflineMapRecovery({
         const nonQuotaErrors = Math.max(0, result.nonQuotaErrors);
 
         if (result.abortedByUser) {
-            const updatedCoverageAfterStop = await analyzeOfflineSelectionCoverage(preferenze).catch(() => null);
+                  const updatedCoverageAfterStop = await analyzeSelectedStyleCoverage(preferenze);
             if (updatedCoverageAfterStop) renderOfflineSelectionCoverage(updatedCoverageAfterStop);
             showToast(`⏹ Download fermato: ${result.downloaded ?? 0} tile scaricate.`, 'info');
             return { status: 'stopped_by_user', result, updatedCoverage: updatedCoverageAfterStop };
         }
 
-        const updatedCoverage = await analyzeOfflineSelectionCoverage(preferenze).catch(() => null);
+            const updatedCoverage = await analyzeSelectedStyleCoverage(preferenze);
         if (updatedCoverage) renderOfflineSelectionCoverage(updatedCoverage);
         const remainingMissing = updatedCoverage ? updatedCoverage.missing : null;
         const recoveredTiles = updatedCoverage ? Math.max(0, missingTotal - updatedCoverage.missing) : null;
@@ -7793,7 +7793,9 @@ async function scaricaRegioniOffline() {
     // Se il Service Worker non controlla ancora questa pagina (es. primo avvio dopo
     // installazione o aggiornamento), le tile in cache non vengono intercettate finché
     // la pagina non viene ricaricata. In questo caso avvisiamo l'utente.
-    if ('serviceWorker' in navigator) {
+      const isNativeAndroid = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  if (!isNativeAndroid && 'serviceWorker' in navigator) {
+    
         const registration = await navigator.serviceWorker.getRegistration().catch(() => null);
         if (!navigator.serviceWorker.controller) {
             showToast(
@@ -7918,7 +7920,7 @@ async function cleanupInvalidCachedTiles() {
     for (let i = 0; i < requests.length; i += OFFLINE_DOWNLOAD_BATCH_SIZE) {
         const batch = requests.slice(i, i + OFFLINE_DOWNLOAD_BATCH_SIZE);
         await Promise.all(batch.map(async (req) => {
-            if (!isOsmTileUrl(req.url)) return;
+                  if (!isOsmTileUrl(req.url) && !String(req.url || '').includes('opentopomap.org')) return;
             try {
                 const response = await cache.match(req, { ignoreVary: true });
                 if (!isValidCachedTileResponse(response)) {
