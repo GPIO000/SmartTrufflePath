@@ -7328,16 +7328,52 @@ function renderOfflineSelectionCoverage(coverage, { errorMessage = '', loading =
     `;
 }
 
-async function verificaCoperturaMappaOffline({ preferenze = getOfflinePreferencesFromInputs(), notify = true } = {}) {
-    if (!Array.isArray(preferenze.regioni) || preferenze.regioni.length === 0) {
-        renderOfflineSelectionCoverage(null);
-        if (notify) showToast('Seleziona almeno una regione prima di verificare la copertura.', 'info');
-        return null;
+async function analyzeSelectedStyleCoverage(preferenze) {
+  const coverage = await analyzeOfflineSelectionCoverage(preferenze);
+  const selectedStyle = document.getElementById('offline-style-select')?.value || 'osm';
+  if (selectedStyle === 'topo' && coverage && coverage.urlsByZoom) {
+    const cache = await caches.open(OFFLINE_MAP_CACHE_NAME).catch(() => null);
+    let newMissing = 0;
+    let newCached = 0;
+    for (const zKey of Object.keys(coverage.urlsByZoom)) {
+      const zNum = Number(zKey);
+      if (zNum > 15) {
+        coverage.urlsByZoom[zKey] = [];
+        continue;
+      }
+      const updatedList = [];
+      for (const item of coverage.urlsByZoom[zKey]) {
+        const rawUrl = typeof item === 'string' ? item : item.url;
+        const topoUrl = rawUrl.replace('tile.openstreetmap.org', 'tile.opentopomap.org');
+        const canonicalTopo = topoUrl.replace(/\/\/[a-c]\./, '//');
+        const hit = cache ? await cache.match(canonicalTopo) : null;
+        if (hit) {
+          newCached++;
+        } else {
+          newMissing++;
+          updatedList.push(typeof item === 'string' ? topoUrl : { ...item, url: topoUrl });
+        }
+      }
+      coverage.urlsByZoom[zKey] = updatedList;
     }
-    renderOfflineSelectionCoverage(null, { loading: true });
-    try {
-        const coverage = await analyzeOfflineSelectionCoverage(preferenze);
-        renderOfflineSelectionCoverage(coverage);
+    coverage.missing = newMissing;
+    coverage.cached = newCached;
+    coverage.total = newMissing + newCached;
+  }
+  return coverage;
+}
+
+async function verificaCoperturaMappaOffline(preferenze = getOfflinePreferences(), { notify = true } = {}) {
+  if (!Array.isArray(preferenze.regioni) || preferenze.regioni.length === 0) {
+    renderOfflineSelectionCoverage(null);
+    if (notify) showToast('Seleziona almeno una regione prima di verificare la copertura.', 'info');
+    return null;
+  }
+  renderOfflineSelectionCoverage(null, { loading: true });
+  try {
+    const coverage = await analyzeSelectedStyleCoverage(preferenze);
+    renderOfflineSelectionCoverage(coverage);
+
         if (notify) {
             if (coverage.missing === 0) {
                 showToast(`✅ Copertura completa: ${coverage.cached} tile valide già presenti in cache.`, 'success');
@@ -7543,36 +7579,7 @@ async function runOfflineMapRecovery({
         renderOfflineSelectionCoverage(null, { loading: true });
         let coverage;
         try {
-            coverage = await analyzeOfflineSelectionCoverage(preferenze);
-        const selectedStyle = document.getElementById('offline-style-select')?.value || 'osm';
-      if (selectedStyle === 'topo' && coverage && coverage.urlsByZoom) {
-        const cache = await caches.open(OFFLINE_MAP_CACHE_NAME).catch(() => null);
-        let newMissing = 0;
-        let newCached = 0;
-        for (const zKey of Object.keys(coverage.urlsByZoom)) {
-          const zNum = Number(zKey);
-          if (zNum > 15) {
-            coverage.urlsByZoom[zKey] = [];
-            continue;
-          }
-          const updatedList = [];
-          for (const item of coverage.urlsByZoom[zKey]) {
-            const rawUrl = typeof item === 'string' ? item : item.url;
-            const topoUrl = rawUrl.replace('tile.openstreetmap.org', 'tile.opentopomap.org');
-            const canonicalTopo = topoUrl.replace(/\/\/[a-c]\./, '//');
-            const hit = cache ? await cache.match(canonicalTopo) : null;
-            if (hit) {
-              newCached++;
-            } else {
-              newMissing++;
-              updatedList.push(typeof item === 'string' ? topoUrl : { ...item, url: topoUrl });
-            }
-          }
-          coverage.urlsByZoom[zKey] = updatedList;
-        }
-        coverage.missing = newMissing;
-        coverage.cached = newCached;
-        coverage.total = newMissing + newCached;
+                  coverage = await analyzeSelectedStyleCoverage(preferenze);
       }
             renderOfflineSelectionCoverage(coverage);
         } catch {
