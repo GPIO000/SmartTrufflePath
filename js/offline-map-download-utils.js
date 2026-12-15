@@ -382,13 +382,13 @@ async function downloadTileWithRetry(cache, url, {
   const resolvedMaxAttempts = Number.isInteger(maxRetries) && maxRetries >= 0
     ? maxRetries + 1
     : maxAttempts;
-  const shouldTryNoCorsFallback = fetchMode === undefined && isOpenStreetMapTileUrl(url);
+  const shouldTryNoCorsFallback = fetchMode === undefined && (isOpenStreetMapTileUrl(url) || String(url || '').includes('opentopomap.org'));
 
   for (let attempt = 0; attempt < resolvedMaxAttempts; attempt++) {
     let stored = false;
     const primaryMode = fetchMode ?? 'cors';
     try {
-      const response = await fetchImpl(url, { mode: primaryMode, cache: 'no-store' });
+      const response = await fetchImpl(url, { mode: primaryMode, cache: 'no-store', referrerPolicy: 'no-referrer' });
       if (isValidDownloadedTileResponse(response, minValidSize, { allowOpaque: false })) {
         await cache.put(url, response.clone());
         stored = true;
@@ -403,7 +403,7 @@ async function downloadTileWithRetry(cache, url, {
       lastFailure = mergeTileDownloadFailureResult(lastFailure, buildTileDownloadFailureResult({ error }));
       if (shouldTryNoCorsFallback) {
         try {
-          const noCorsResponse = await fetchImpl(url, { mode: 'no-cors', cache: 'no-store' });
+          const noCorsResponse = await fetchImpl(url, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer' });
           if (isValidDownloadedTileResponse(noCorsResponse, minValidSize, { allowOpaque: true })) {
             await cache.put(url, noCorsResponse.clone());
             stored = true;
