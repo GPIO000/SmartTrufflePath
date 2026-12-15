@@ -4020,6 +4020,13 @@ function openModule(moduleName, editMode = false) {
                 <div class="module-card" style="margin-bottom:14px;">
                     <p style="font-size:0.85rem; color:#ddd6c8; margin:0 0 10px 0;">Seleziona una o più regioni da scaricare per usare la mappa <strong>senza connessione internet</strong>. Il download avviene via Wi-Fi (consigliato).</p>
                     <p style="font-size:0.82rem; color:#b8b0a0; margin:0 0 14px 0;">⚠️ Se hai poco spazio, usa zoom 11–12 e scarica una regione alla volta.</p>
+                <div style="background: rgba(59, 130, 246, 0.12); border-left: 4px solid #3b82f6; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.4;">
+                <strong>💡 Consigli per il download:</strong>
+              <ul style="margin: 6px 0 0 16px; padding: 0;">
+                <li><strong>Zoom consigliato (z14):</strong> è il miglior compromesso tra dettaglio dei sentieri, velocità e spazio occupato.</li>
+                <li><strong>Risparmio energetico:</strong> non uscire dall'app durante il download e imposta la batteria dell'app su <em>"Nessuna restrizione"</em> nelle impostazioni Android per evitare interruzioni.</li>
+              </ul>
+            </div>
                     <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
                         <button class="overlay-btn btn-neutral" style="font-size:0.8rem; padding:6px 10px;" ${actionAttrs('selezionaTutteRegioni')}>✅ Seleziona tutte</button>
                         <button class="overlay-btn btn-neutral" style="font-size:0.8rem; padding:6px 10px;" ${actionAttrs('deselezionaTutteRegioni')}>☐ Deseleziona tutte</button>
