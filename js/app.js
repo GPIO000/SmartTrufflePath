@@ -253,12 +253,40 @@ const OfflineCacheTileLayer = L.TileLayer.extend({
   }
 });
 
-new OfflineCacheTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const osmStandardLayer = new OfflineCacheTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: MAP_TILE_LAYER_MAX_ZOOM,
   minZoom: MAP_TILE_LAYER_MIN_ZOOM,
   keepBuffer: 2,
   attribution: '&copy; OpenStreetMap'
-}).addTo(map);
+});
+
+const openTopoLayer = new OfflineCacheTileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  maxZoom: 17,
+  maxNativeZoom: 15,
+  minZoom: MAP_TILE_LAYER_MIN_ZOOM,
+  keepBuffer: 2,
+  attribution: '&copy; OpenTopoMap (CC-BY-SA)'
+});
+
+const hikingTrailsOverlay = new OfflineCacheTileLayer('https://waymarkedtrails.org{z}/{x}/{y}.png', {
+  maxZoom: 17,
+  minZoom: MAP_TILE_LAYER_MIN_ZOOM,
+  opacity: 0.85,
+  attribution: '&copy; Waymarked Trails'
+});
+
+osmStandardLayer.addTo(map);
+
+L.control.layers(
+  {
+    '🗺️ Standard (OSM)': osmStandardLayer,
+    '⛰️ Topografica Rilievi (Topo)': openTopoLayer
+  },
+  {
+    '🥾 Sentieri CAI / Trekking': hikingTrailsOverlay
+  },
+  { position: 'topright' }
+).addTo(map);
 
 const OFFLINE_REGIONI_PREFERITE_KEY = 'offline_regioni_preferite';
 const OFFLINE_MAP_CACHE_NAME = 'smarttruffle-map-offline';
@@ -4034,6 +4062,13 @@ function openModule(moduleName, editMode = false) {
                     <div id="offline-regions-list" style="display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-bottom:16px;">
                         ${regioniCheckboxes}
                     </div>
+                              <div id="offline-style-row" style="margin-bottom:14px;">
+            <label style="font-size:0.85rem; color:#f1f5f9; font-weight:bold;">Stile mappa da scaricare:</label>
+            <select id="offline-style-select" class="mod-input" style="margin-top:6px;">
+              <option value="osm">🗺️ Standard (OpenStreetMap)</option>
+              <option value="topo">⛰️ Topografica Rilievi (OpenTopoMap)</option>
+            </select>
+          </div>
                     <div id="offline-zoom-row" style="margin-bottom:14px;">
                         <label style="font-size:0.85rem; color:#f6f1e6; font-weight:bold;">Livello di zoom massimo:</label>
                         <select id="offline-zoom-select" class="mod-input" style="margin-top:6px;">
@@ -7509,6 +7544,36 @@ async function runOfflineMapRecovery({
         let coverage;
         try {
             coverage = await analyzeOfflineSelectionCoverage(preferenze);
+        const selectedStyle = document.getElementById('offline-style-select')?.value || 'osm';
+      if (selectedStyle === 'topo' && coverage && coverage.urlsByZoom) {
+        const cache = await caches.open(OFFLINE_MAP_CACHE_NAME).catch(() => null);
+        let newMissing = 0;
+        let newCached = 0;
+        for (const zKey of Object.keys(coverage.urlsByZoom)) {
+          const zNum = Number(zKey);
+          if (zNum > 15) {
+            coverage.urlsByZoom[zKey] = [];
+            continue;
+          }
+          const updatedList = [];
+          for (const item of coverage.urlsByZoom[zKey]) {
+            const rawUrl = typeof item === 'string' ? item : item.url;
+            const topoUrl = rawUrl.replace('tile.openstreetmap.org', 'tile.opentopomap.org');
+            const canonicalTopo = topoUrl.replace(/\/\/[a-c]\./, '//');
+            const hit = cache ? await cache.match(canonicalTopo) : null;
+            if (hit) {
+              newCached++;
+            } else {
+              newMissing++;
+              updatedList.push(typeof item === 'string' ? topoUrl : { ...item, url: topoUrl });
+            }
+          }
+          coverage.urlsByZoom[zKey] = updatedList;
+        }
+        coverage.missing = newMissing;
+        coverage.cached = newCached;
+        coverage.total = newMissing + newCached;
+      }
             renderOfflineSelectionCoverage(coverage);
         } catch {
             renderOfflineSelectionCoverage(null, { errorMessage: 'Impossibile verificare la copertura delle tile.' });
