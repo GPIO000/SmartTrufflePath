@@ -7331,34 +7331,48 @@ function renderOfflineSelectionCoverage(coverage, { errorMessage = '', loading =
 async function analyzeSelectedStyleCoverage(preferenze) {
   const coverage = await analyzeOfflineSelectionCoverage(preferenze);
   const selectedStyle = document.getElementById('offline-style-select')?.value || 'osm';
-  if (selectedStyle === 'topo' && coverage && coverage.urlsByZoom) {
+  if (selectedStyle === 'topo' && coverage && Array.isArray(coverage.urlsByZoom)) {
     const cache = await caches.open(OFFLINE_MAP_CACHE_NAME).catch(() => null);
-    let newMissing = 0;
+    let newTotal = 0;
     let newCached = 0;
-    for (const zKey of Object.keys(coverage.urlsByZoom)) {
-      const zNum = Number(zKey);
-      if (zNum > 15) {
-        coverage.urlsByZoom[zKey] = [];
-        continue;
-      }
-      const updatedList = [];
-      for (const item of coverage.urlsByZoom[zKey]) {
-        const rawUrl = typeof item === 'string' ? item : item.url;
-        const topoUrl = rawUrl.replace('tile.openstreetmap.org', 'tile.opentopomap.org');
+    let newMissing = 0;
+
+    coverage.urlsByZoom = coverage.urlsByZoom
+      .filter((lvl) => Number(lvl.zoom) <= 15)
+      .map((lvl) => {
+        const sourceUrls = Array.isArray(lvl.tileUrls)
+          ? lvl.tileUrls
+          : (Array.isArray(lvl.missingUrls) ? lvl.missingUrls : []);
+        const topoTileUrls = sourceUrls.map((u) => u.replace('tile.openstreetmap.org', 'tile.opentopomap.org'));
+        return { ...lvl, tileUrls: topoTileUrls };
+      });
+
+    for (const lvl of coverage.urlsByZoom) {
+      const missingForLevel = [];
+      let cachedForLevel = 0;
+      for (const topoUrl of lvl.tileUrls) {
         const canonicalTopo = topoUrl.replace(/\/\/[a-c]\./, '//');
         const hit = cache ? await cache.match(canonicalTopo) : null;
         if (hit) {
-          newCached++;
+          cachedForLevel++;
         } else {
-          newMissing++;
-          updatedList.push(typeof item === 'string' ? topoUrl : { ...item, url: topoUrl });
+          missingForLevel.push(topoUrl);
         }
       }
-      coverage.urlsByZoom[zKey] = updatedList;
+      lvl.missingUrls = missingForLevel;
+      lvl.total = lvl.tileUrls.length;
+      lvl.cached = cachedForLevel;
+      lvl.missing = missingForLevel.length;
+      lvl.isFullyCached = lvl.total > 0 && lvl.missing === 0;
+
+      newTotal += lvl.total;
+      newCached += lvl.cached;
+      newMissing += lvl.missing;
     }
-    coverage.missing = newMissing;
+
+    coverage.total = newTotal;
     coverage.cached = newCached;
-    coverage.total = newMissing + newCached;
+    coverage.missing = newMissing;
   }
   return coverage;
 }
