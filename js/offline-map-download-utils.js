@@ -354,7 +354,7 @@ async function downloadTileBatchesWithRecovery(levels = [], {
 }
 
 async function downloadTileWithRetry(cache, url, {
-  fetchImpl = globalThis.fetch,
+    fetchImpl = (reqUrl, opts) => globalThis.fetch(reqUrl, { ...opts, referrerPolicy: 'no-referrer' }),
   fetchMode,
   maxAttempts = TILE_MAX_ATTEMPTS,
   maxRetries,
