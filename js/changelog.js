@@ -1,3 +1,4 @@
+import './cache-version.js';
 function showWhatsNewModal() {
     const currentVersion = globalThis.SMARTTRUFFLE_CACHE_VERSION || '1.0.0';
     const lastSeenVersion = localStorage.getItem('smarttruffle_last_seen_version');
