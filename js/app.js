@@ -7580,7 +7580,7 @@ async function runOfflineMapRecovery({
         let coverage;
         try {
                   coverage = await analyzeSelectedStyleCoverage(preferenze);
-      }
+      
             renderOfflineSelectionCoverage(coverage);
         } catch {
             renderOfflineSelectionCoverage(null, { errorMessage: 'Impossibile verificare la copertura delle tile.' });
