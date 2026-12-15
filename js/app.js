@@ -7957,7 +7957,7 @@ async function autoRiscaricaRegioniOfflineSeNecessario() {
     if (!Array.isArray(pref.regioni) || pref.regioni.length === 0) return;
     let coverage;
     try {
-        coverage = await analyzeOfflineSelectionCoverage(pref);
+          coverage = await analyzeSelectedStyleCoverage(pref);
     } catch {
         return;
     }
@@ -7965,7 +7965,7 @@ async function autoRiscaricaRegioniOfflineSeNecessario() {
     await runOfflineMapRecovery({
         preferenze: pref,
         trigger: 'automatic',
-        showProgress: false,
+        showProgress: true,
         startToastMessage: '🔄 Cache mappa offline incompleta: recupero delle tile mancanti in corso…',
         waitingToastMessage: '⏸️ Recupero automatico mappa offline in attesa del provider.'
     });
