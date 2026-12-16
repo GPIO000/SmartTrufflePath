@@ -8007,6 +8007,10 @@ async function eliminaTileOltreZoomSelezionato() {
         : (typeof pref.maxZoom === 'number' ? pref.maxZoom : OFFLINE_MAP_DEFAULT_MAX_ZOOM);
 
     if (!Number.isFinite(maxZoom)) return;
+    if (maxZoom >= 18) {
+        showToast('Lo zoom massimo 18 non ha livelli superiori da eliminare.', 'info');
+        return;
+    }
 
     const conferma = await appConfirm(`Vuoi eliminare solo le tile salvate con livello di zoom superiore a ${maxZoom} (mantenendo quelle fino allo zoom ${maxZoom})?`);
     if (!conferma) return;
@@ -8017,27 +8021,32 @@ async function eliminaTileOltreZoomSelezionato() {
             showToast('Cache locale non disponibile.', 'error');
             return;
         }
-                const cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
-        if (!cache || typeof cache.keys !== 'function') {
-            showToast('Lettura chiavi cache non supportata su questo dispositivo.', 'error');
-            return;
-        }
-        const requests = await cache.keys();
-        let removedCount = 0;
+        const cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
+        showToast(`Pulizia tile zoom > ${maxZoom} in corso...`, 'info');
 
-        for (let i = 0; i < requests.length; i += OFFLINE_DOWNLOAD_BATCH_SIZE) {
-            const batch = requests.slice(i, i + OFFLINE_DOWNLOAD_BATCH_SIZE);
-            await Promise.all(batch.map(async (req) => {
-                const url = req && req.url ? String(req.url) : String(req || '');
-                const match = url.match(/\/(\d{1,2})\/\d+\/\d+\.(?:png|jpg|jpeg|webp)/i);
-                if (match) {
-                    const tileZoom = parseInt(match[1], 10);
-                    if (tileZoom > maxZoom) {
-                        const deleted = await cache.delete(req);
+        let removedCount = 0;
+        const startZoom = maxZoom + 1;
+        const endZoom = 17;
+
+        for (const regione of REGIONI_ITALIA_OFFLINE) {
+            const osmUrls = getTileUrls(regione.bbox, startZoom, endZoom);
+            const topoUrls = osmUrls.map((u) => u.replace('tile.openstreetmap.org', 'tile.opentopomap.org'));
+            const allUrls = [...osmUrls, ...topoUrls];
+
+            for (let i = 0; i < allUrls.length; i += OFFLINE_DOWNLOAD_BATCH_SIZE) {
+                const batch = allUrls.slice(i, i + OFFLINE_DOWNLOAD_BATCH_SIZE);
+                await Promise.all(batch.map(async (rawUrl) => {
+                    const normalized = rawUrl.replace(/\/\/[a-c]\./, '//');
+                    const candidates = new Set([rawUrl, normalized]);
+                    for (const sub of ['a', 'b', 'c']) {
+                        candidates.add(normalized.replace('//tile.', `//${sub}.tile.`));
+                    }
+                    for (const targetUrl of candidates) {
+                        const deleted = await cache.delete(targetUrl);
                         if (deleted) removedCount++;
                     }
-                }
-            }));
+                }));
+            }
         }
 
         try { localStorage.removeItem(OFFLINE_CACHE_STATUS_KEY); } catch { /* ignore */ }
@@ -8053,7 +8062,7 @@ async function eliminaTileOltreZoomSelezionato() {
         const msg = err && err.message ? err.message : String(err);
         showToast(`Errore pulizia zoom: ${msg}`, 'error');
     }
-    }
+}
 
 // ── Pulizia tile invalide (Improvement 4) ──────────────────────────────────────
 async function cleanupInvalidCachedTiles() {
