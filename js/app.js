@@ -8036,7 +8036,7 @@ async function eliminaTileOltreZoomSelezionato() {
             }));
         }
 
-        try { localStorage.removeItem(OFFLINE_CACHE_STATUS_KEY); } catch {}
+        try { localStorage.removeItem(OFFLINE_CACHE_STATUS_KEY); } catch { /* ignore */ }
         await aggiornaStatoCacheRegioni();
         await updateOfflineMapRuntimeStatusIndicator();
 
