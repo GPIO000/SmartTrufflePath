@@ -8007,8 +8007,8 @@ async function eliminaTileOltreZoomSelezionato() {
         : (typeof pref.maxZoom === 'number' ? pref.maxZoom : OFFLINE_MAP_DEFAULT_MAX_ZOOM);
 
     if (!Number.isFinite(maxZoom)) return;
-    if (maxZoom >= 18) {
-        showToast('Lo zoom massimo 18 non ha livelli superiori da eliminare.', 'info');
+    if (maxZoom >= 15) {
+        showToast('Non ci sono livelli di zoom superiori a 15 in cache.', 'info');
         return;
     }
 
@@ -8024,27 +8024,28 @@ async function eliminaTileOltreZoomSelezionato() {
         const cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
         showToast(`Pulizia tile zoom > ${maxZoom} in corso...`, 'info');
 
+        const selectedIds = Array.isArray(pref.selectedRegions) && pref.selectedRegions.length > 0
+            ? pref.selectedRegions
+            : REGIONI_ITALIA_OFFLINE.map(r => r.id);
+
         let removedCount = 0;
         const startZoom = maxZoom + 1;
-        const endZoom = 17;
+        const endZoom = 15;
 
-        for (const regione of REGIONI_ITALIA_OFFLINE) {
+        for (const regId of selectedIds) {
+            const regione = REGIONI_ITALIA_OFFLINE.find(r => r.id === regId);
+            if (!regione) continue;
+
             const osmUrls = getTileUrls(regione.bbox, startZoom, endZoom);
             const topoUrls = osmUrls.map((u) => u.replace('tile.openstreetmap.org', 'tile.opentopomap.org'));
             const allUrls = [...osmUrls, ...topoUrls];
 
-            for (let i = 0; i < allUrls.length; i += OFFLINE_DOWNLOAD_BATCH_SIZE) {
-                const batch = allUrls.slice(i, i + OFFLINE_DOWNLOAD_BATCH_SIZE);
+            for (let i = 0; i < allUrls.length; i += 100) {
+                const batch = allUrls.slice(i, i + 100);
                 await Promise.all(batch.map(async (rawUrl) => {
                     const normalized = rawUrl.replace(/\/\/[a-c]\./, '//');
-                    const candidates = new Set([rawUrl, normalized]);
-                    for (const sub of ['a', 'b', 'c']) {
-                        candidates.add(normalized.replace('//tile.', `//${sub}.tile.`));
-                    }
-                    for (const targetUrl of candidates) {
-                        const deleted = await cache.delete(targetUrl);
-                        if (deleted) removedCount++;
-                    }
+                    if (await cache.delete(normalized)) removedCount++;
+                    if (normalized !== rawUrl && await cache.delete(rawUrl)) removedCount++;
                 }));
             }
         }
