@@ -7830,30 +7830,56 @@ function fermaDownloadOffline() {
 async function aggiornaStatoCacheRegioni() {
     const statusEl = document.getElementById('offline-cache-status');
 
-    // Improvement 5: render immediately from persisted counts (istantaneo, senza attendere la Cache API).
+    const renderRegionBadge = (osmCached, osmTotal, topoCached, topoTotal) => {
+        const osmFull = osmTotal > 0 && osmCached === osmTotal;
+        const topoFull = topoTotal > 0 && topoCached === topoTotal;
+        if (osmFull && topoFull) {
+            return '<span style="color:#22c55e; font-size:0.75rem; font-weight:bold; margin-left:4px;">🟩 OSM + Topo</span>';
+        }
+        if (osmFull) {
+            return '<span style="color:#38bdf8; font-size:0.75rem; font-weight:bold; margin-left:4px;">🟦 OSM</span>';
+        }
+        if (topoFull) {
+            return '<span style="color:#c084fc; font-size:0.75rem; font-weight:bold; margin-left:4px;">🟪 Topo</span>';
+        }
+        if (osmCached > 0 || topoCached > 0) {
+            const parts = [];
+            if (osmCached > 0) parts.push('OSM');
+            if (topoCached > 0) parts.push('Topo');
+            return `<span style="color:#f59e0b; font-size:0.75rem; margin-left:4px;">🟨 parziale (${parts.join('+')})</span>`;
+        }
+        return '<span style="color:#6b7280; font-size:0.75rem; margin-left:4px;">⬜ non scaricata</span>';
+    };
+
+    const legendHtml = `
+        <div style="display:flex; gap:10px; flex-wrap:wrap; padding-bottom:8px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1); font-size:0.74rem;">
+            <span style="color:#38bdf8;">🟦 Solo OSM</span>
+            <span style="color:#c084fc;">🟪 Solo Topo</span>
+            <span style="color:#22c55e;">🟩 Entrambe</span>
+            <span style="color:#f59e0b;">🟨 Parziale</span>
+        </div>`;
+
     const savedStatus = readStorageJSON(OFFLINE_CACHE_STATUS_KEY, null);
     if (statusEl && savedStatus && Array.isArray(savedStatus.regions)) {
-        let htmlCached = '';
+        let htmlCached = legendHtml;
         for (const entry of savedStatus.regions) {
             const regione = REGIONI_ITALIA_OFFLINE.find(r => r.id === entry.id);
             if (!regione) continue;
-            // Usa la stessa condizione di isOfflineRegionFullyCached: totale > 0 e cached === total.
-            const isFullyCached = entry.total > 0 && entry.cached === entry.total;
-            const badge = isFullyCached
-                ? `<span style="color:#22c55e; font-size:0.75rem; font-weight:bold; margin-left:4px;">✅ in cache</span>`
-                : entry.cached > 0
-                    ? `<span style="color:#f59e0b; font-size:0.75rem; margin-left:4px;">🟨 cache parziale</span>`
-                : `<span style="color:#6b7280; font-size:0.75rem; margin-left:4px;">⬜ non scaricata</span>`;
+            const badge = renderRegionBadge(
+                entry.osmCached ?? entry.cached ?? 0,
+                entry.osmTotal ?? entry.total ?? 0,
+                entry.topoCached ?? 0,
+                entry.topoTotal ?? 0
+            );
             htmlCached += `<div style="display:flex; align-items:center; justify-content:space-between; padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
             <span style="font-size:0.82rem; color:#ddd6c8;">${escapeHtml(regione.nome)}</span>${badge}</div>`;
         }
-        if (htmlCached) statusEl.innerHTML = htmlCached;
+        statusEl.innerHTML = htmlCached;
     }
 
     let cachedUrls = new Set();
     try {
-        // Improvement 1: validateSize=true esclude tile corrotte o troncate dal conteggio.
-        cachedUrls = await getOfflineMapCachedUrlsSet({ includeLegacy: true, validateSize: true });
+        cachedUrls = await getOfflineMapCachedUrlsSet({ includeLegacy: true, validateSize: false });
     } catch {
         if (statusEl) {
             statusEl.innerHTML = '<p style="margin:0; color:#ef4444; font-size:0.8rem;">⚠️ Impossibile verificare la cache locale del browser.</p>';
@@ -7863,33 +7889,40 @@ async function aggiornaStatoCacheRegioni() {
 
     if (!statusEl) return;
 
-    // Improvement 3: usa sempre il maxZoom salvato nelle preferenze, non quello del <select>
-    // (il select può mostrare un valore non ancora salvato e rendere il badge fuorviante).
     const pref = getOfflinePreferences();
     const maxZoom = typeof pref.maxZoom === 'number' ? pref.maxZoom : OFFLINE_MAP_DEFAULT_MAX_ZOOM;
+    const topoMaxZoom = Math.min(maxZoom, 15);
 
-    let html = '';
+    let html = legendHtml;
     const statusRegions = [];
     for (const regione of REGIONI_ITALIA_OFFLINE) {
-        const sampleUrls = getTileUrls(regione.bbox, OFFLINE_MAP_MIN_ZOOM, maxZoom);
-        const cachedTileCount = countCachedTileUrls(cachedUrls, sampleUrls);
-        const isFullyCached = isOfflineRegionFullyCached(cachedUrls, sampleUrls);
-        statusRegions.push({ id: regione.id, total: sampleUrls.length, cached: cachedTileCount });
-        const badge = isFullyCached
-            ? `<span style="color:#22c55e; font-size:0.75rem; font-weight:bold; margin-left:4px;">✅ in cache</span>`
-            : cachedTileCount > 0
-                ? `<span style="color:#f59e0b; font-size:0.75rem; margin-left:4px;">🟨 cache parziale</span>`
-            : `<span style="color:#6b7280; font-size:0.75rem; margin-left:4px;">⬜ non scaricata</span>`;
+        const osmUrls = getTileUrls(regione.bbox, OFFLINE_MAP_MIN_ZOOM, maxZoom);
+        const topoUrls = getTileUrls(regione.bbox, OFFLINE_MAP_MIN_ZOOM, topoMaxZoom)
+            .map((u) => u.replace('tile.openstreetmap.org', 'tile.opentopomap.org'));
+
+        const osmCached = countCachedTileUrls(cachedUrls, osmUrls);
+        const topoCached = countCachedTileUrls(cachedUrls, topoUrls);
+
+        statusRegions.push({
+            id: regione.id,
+            total: osmUrls.length,
+            cached: osmCached,
+            osmTotal: osmUrls.length,
+            osmCached,
+            topoTotal: topoUrls.length,
+            topoCached
+        });
+
+        const badge = renderRegionBadge(osmCached, osmUrls.length, topoCached, topoUrls.length);
         html += `<div style="display:flex; align-items:center; justify-content:space-between; padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
             <span style="font-size:0.82rem; color:#ddd6c8;">${escapeHtml(regione.nome)}</span>${badge}</div>`;
     }
     statusEl.innerHTML = html;
 
-    // Improvement 5: salva i conteggi in localStorage per il rendering immediato al prossimo avvio.
     try {
         localStorage.setItem(OFFLINE_CACHE_STATUS_KEY, JSON.stringify({ maxZoom, regions: statusRegions }));
     } catch {
-        // localStorage non disponibile o quota esaurita, nessuna azione
+        // localStorage non disponibile o quota esaurita
     }
 }
 
