@@ -7394,6 +7394,8 @@ async function analyzeSelectedStyleCoverage(preferenze) {
     coverage.total = newTotal;
     coverage.cached = newCached;
     coverage.missing = newMissing;
+    coverage.isFullyCached = newTotal > 0 && newMissing === 0;
+    
   }
   return coverage;
 }
