@@ -429,9 +429,22 @@ async function updateOfflineMapRuntimeStatusIndicator() {
     const hasController = !!navigator.serviceWorker.controller;
     let cachedTileCount = 0;
     try {
-        const cache = await caches.open(OFFLINE_MAP_CACHE_NAME);
-        const keys = await cache.keys();
-        cachedTileCount = keys.length;
+        const cacheStorage = getCacheStorageSafe();
+        if (cacheStorage) {
+            const cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
+            const keys = await cache.keys();
+            cachedTileCount = keys.length;
+            if (cachedTileCount === 0) {
+                const allNames = await cacheStorage.keys();
+                for (const name of allNames) {
+                    if (name.includes('map') || name.includes('tile') || name.includes('truffle')) {
+                        const c = await cacheStorage.open(name);
+                        const k = await c.keys();
+                        cachedTileCount += k.length;
+                    }
+                }
+            }
+        }
     } catch {
         cachedTileCount = 0;
     }
