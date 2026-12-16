@@ -8017,14 +8017,18 @@ async function eliminaTileOltreZoomSelezionato() {
             showToast('Cache locale non disponibile.', 'error');
             return;
         }
-        const cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
+                const cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
+        if (!cache || typeof cache.keys !== 'function') {
+            showToast('Lettura chiavi cache non supportata su questo dispositivo.', 'error');
+            return;
+        }
         const requests = await cache.keys();
         let removedCount = 0;
 
         for (let i = 0; i < requests.length; i += OFFLINE_DOWNLOAD_BATCH_SIZE) {
             const batch = requests.slice(i, i + OFFLINE_DOWNLOAD_BATCH_SIZE);
             await Promise.all(batch.map(async (req) => {
-                const url = req && req.url ? String(req.url) : '';
+                const url = req && req.url ? String(req.url) : String(req || '');
                 const match = url.match(/\/(\d{1,2})\/\d+\/\d+\.(?:png|jpg|jpeg|webp)/i);
                 if (match) {
                     const tileZoom = parseInt(match[1], 10);
@@ -8045,8 +8049,10 @@ async function eliminaTileOltreZoomSelezionato() {
         } else {
             showToast(`Nessuna tile trovata oltre lo zoom ${maxZoom}.`, 'info');
         }
-    } catch {
-        showToast("Errore durante la pulizia delle tile per zoom.", 'error');
+    } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        showToast(`Errore pulizia zoom: ${msg}`, 'error');
+    }
     }
 }
 
