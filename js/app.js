@@ -429,8 +429,9 @@ async function updateOfflineMapRuntimeStatusIndicator() {
     const hasController = !!navigator.serviceWorker.controller;
     let cachedTileCount = 0;
     try {
-        const cachedUrls = await getOfflineMapCachedUrlsSet({ includeLegacy: true, validateSize: false });
-        cachedTileCount = cachedUrls.size;
+        const cache = await caches.open(OFFLINE_MAP_CACHE_NAME);
+        const keys = await cache.keys();
+        cachedTileCount = keys.length;
     } catch {
         cachedTileCount = 0;
     }
@@ -7945,16 +7946,6 @@ async function aggiornaStatoCacheRegioni() {
             <span style="font-size:0.82rem; color:#ddd6c8;">${escapeHtml(regione.nome)}</span>${badge}</div>`;
     }
     statusEl.innerHTML = html;
-
-    const runtimeStatusEl = document.getElementById('offline-runtime-status');
-    if (runtimeStatusEl) {
-        const networkText = navigator.onLine ? 'Online' : 'Offline';
-        if (totalAllCached > 0) {
-            runtimeStatusEl.innerHTML = `<p style="margin:0; color:#22c55e; font-size:0.8rem;">✅ Mappe offline attive (App Android). Tile disponibili in cache: ${totalAllCached}. Stato rete: ${networkText}.</p>`;
-        } else {
-            runtimeStatusEl.innerHTML = '<p style="margin:0; color:#f59e0b; font-size:0.8rem;">⚠️ Cache mappe vuota: seleziona almeno una regione per scaricarla offline.</p>';
-        }
-    }
 
     try {
         localStorage.setItem(OFFLINE_CACHE_STATUS_KEY, JSON.stringify({ maxZoom, regions: statusRegions }));
