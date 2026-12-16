@@ -1541,6 +1541,7 @@ const ACTION_HANDLERS = {
     verificaCoperturaMappaOffline: () => verificaCoperturaMappaOffline(),
     salvaPreferenzeMappaOffline: () => salvaPreferenzeMappaOffline(),
     eliminaCacheMappaOffline: () => eliminaCacheMappaOffline(),
+    eliminaTileOltreZoomSelezionato: () => eliminaTileOltreZoomSelezionato(),
     selezionaTutteRegioni: () => {
         document.querySelectorAll('.offline-region-cb').forEach(cb => { cb.checked = true; });
     },
@@ -4123,6 +4124,7 @@ function openModule(moduleName, editMode = false) {
                     <button id="offline-stop-btn" class="overlay-btn btn-danger" style="width:100%; margin-bottom:10px; display:none;" ${actionAttrs('fermaDownloadOffline')}>⏹ Ferma Download</button>
                     <button class="overlay-btn btn-neutral" style="width:100%; margin-bottom:10px;" ${actionAttrs('verificaCoperturaMappaOffline')}>🔎 Verifica Tile Necessarie</button>
                     <button class="overlay-btn btn-primary" style="width:100%; margin-bottom:10px;" ${actionAttrs('scaricaRegioniOffline')}>📥 Scarica Regioni Selezionate</button>
+                    <button class="overlay-btn btn-neutral" style="width:100%; margin-bottom:10px; border-color:#f59e0b; color:#fbbf24;" ${actionAttrs('eliminaTileOltreZoomSelezionato')}>🧹 Elimina Tile oltre Zoom Selezionato</button>
                     <button class="overlay-btn btn-danger" style="width:100%;" ${actionAttrs('eliminaCacheMappaOffline')}>🗑️ Elimina Tutta la Cache Mappa</button>
                 </div>
                 <div class="module-card" style="margin-bottom:14px;">
@@ -7996,6 +7998,56 @@ async function eliminaCacheMappaOffline() {
     }
     aggiornaStatoCacheRegioni();
     updateOfflineMapRuntimeStatusIndicator();
+}
+async function eliminaTileOltreZoomSelezionato() {
+    const zoomSelect = document.getElementById('offline-zoom-select');
+    const pref = getOfflinePreferences();
+    const maxZoom = zoomSelect
+        ? parseInt(zoomSelect.value, 10)
+        : (typeof pref.maxZoom === 'number' ? pref.maxZoom : OFFLINE_MAP_DEFAULT_MAX_ZOOM);
+
+    if (!Number.isFinite(maxZoom)) return;
+
+    const conferma = await appConfirm(`Vuoi eliminare solo le tile salvate con livello di zoom superiore a ${maxZoom} (mantenendo quelle fino allo zoom ${maxZoom})?`);
+    if (!conferma) return;
+
+    try {
+        const cacheStorage = getCacheStorageSafe();
+        if (!cacheStorage) {
+            showToast('Cache locale non disponibile.', 'error');
+            return;
+        }
+        const cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
+        const requests = await cache.keys();
+        let removedCount = 0;
+
+        for (let i = 0; i < requests.length; i += OFFLINE_DOWNLOAD_BATCH_SIZE) {
+            const batch = requests.slice(i, i + OFFLINE_DOWNLOAD_BATCH_SIZE);
+            await Promise.all(batch.map(async (req) => {
+                const url = req && req.url ? String(req.url) : '';
+                const match = url.match(/\/(\d{1,2})\/\d+\/\d+\.(?:png|jpg|jpeg|webp)/i);
+                if (match) {
+                    const tileZoom = parseInt(match[1], 10);
+                    if (tileZoom > maxZoom) {
+                        const deleted = await cache.delete(req);
+                        if (deleted) removedCount++;
+                    }
+                }
+            }));
+        }
+
+        try { localStorage.removeItem(OFFLINE_CACHE_STATUS_KEY); } catch {}
+        await aggiornaStatoCacheRegioni();
+        await updateOfflineMapRuntimeStatusIndicator();
+
+        if (removedCount > 0) {
+            showToast(`🧹 Eliminate ${removedCount} tile oltre lo zoom ${maxZoom}.`, 'success');
+        } else {
+            showToast(`Nessuna tile trovata oltre lo zoom ${maxZoom}.`, 'info');
+        }
+    } catch {
+        showToast("Errore durante la pulizia delle tile per zoom.", 'error');
+    }
 }
 
 // ── Pulizia tile invalide (Improvement 4) ──────────────────────────────────────
