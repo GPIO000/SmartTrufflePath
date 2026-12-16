@@ -7877,17 +7877,41 @@ async function aggiornaStatoCacheRegioni() {
         statusEl.innerHTML = htmlCached;
     }
 
-    let cachedUrls = new Set();
-    try {
-        cachedUrls = await getOfflineMapCachedUrlsSet({ includeLegacy: true, validateSize: false });
-    } catch {
+    const cacheStorage = getCacheStorageSafe();
+    if (!cacheStorage) {
         if (statusEl) {
             statusEl.innerHTML = '<p style="margin:0; color:#ef4444; font-size:0.8rem;">⚠️ Impossibile verificare la cache locale del browser.</p>';
         }
         return;
     }
 
-    if (!statusEl) return;
+    let cache = null;
+    try {
+        cache = await cacheStorage.open(OFFLINE_MAP_CACHE_NAME);
+    } catch {
+        cache = null;
+    }
+    if (!cache || !statusEl) return;
+
+    const countMatchingUrlsFast = async (urls) => {
+        if (!urls.length) return 0;
+        const probes = [urls[0], urls[Math.floor(urls.length / 2)], urls[urls.length - 1]];
+        let anyHit = false;
+        for (const p of probes) {
+            const hit = await cache.match(p.replace(/\/\/[a-c]\./, '//'));
+            if (hit) { anyHit = true; break; }
+        }
+        if (!anyHit) return 0;
+        let count = 0;
+        for (let i = 0; i < urls.length; i += 64) {
+            const slice = urls.slice(i, i + 64);
+            const hits = await Promise.all(slice.map((u) => cache.match(u.replace(/\/\/[a-c]\./, '//'))));
+            for (const h of hits) {
+                if (h) count++;
+            }
+        }
+        return count;
+    };
 
     const pref = getOfflinePreferences();
     const maxZoom = typeof pref.maxZoom === 'number' ? pref.maxZoom : OFFLINE_MAP_DEFAULT_MAX_ZOOM;
@@ -7895,13 +7919,16 @@ async function aggiornaStatoCacheRegioni() {
 
     let html = legendHtml;
     const statusRegions = [];
+    let totalAllCached = 0;
+
     for (const regione of REGIONI_ITALIA_OFFLINE) {
         const osmUrls = getTileUrls(regione.bbox, OFFLINE_MAP_MIN_ZOOM, maxZoom);
         const topoUrls = getTileUrls(regione.bbox, OFFLINE_MAP_MIN_ZOOM, topoMaxZoom)
             .map((u) => u.replace('tile.openstreetmap.org', 'tile.opentopomap.org'));
 
-        const osmCached = countCachedTileUrls(cachedUrls, osmUrls);
-        const topoCached = countCachedTileUrls(cachedUrls, topoUrls);
+        const osmCached = await countMatchingUrlsFast(osmUrls);
+        const topoCached = await countMatchingUrlsFast(topoUrls);
+        totalAllCached += osmCached + topoCached;
 
         statusRegions.push({
             id: regione.id,
@@ -7918,6 +7945,16 @@ async function aggiornaStatoCacheRegioni() {
             <span style="font-size:0.82rem; color:#ddd6c8;">${escapeHtml(regione.nome)}</span>${badge}</div>`;
     }
     statusEl.innerHTML = html;
+
+    const runtimeStatusEl = document.getElementById('offline-runtime-status');
+    if (runtimeStatusEl) {
+        const networkText = navigator.onLine ? 'Online' : 'Offline';
+        if (totalAllCached > 0) {
+            runtimeStatusEl.innerHTML = `<p style="margin:0; color:#22c55e; font-size:0.8rem;">✅ Mappe offline attive (App Android). Tile disponibili in cache: ${totalAllCached}. Stato rete: ${networkText}.</p>`;
+        } else {
+            runtimeStatusEl.innerHTML = '<p style="margin:0; color:#f59e0b; font-size:0.8rem;">⚠️ Cache mappe vuota: seleziona almeno una regione per scaricarla offline.</p>';
+        }
+    }
 
     try {
         localStorage.setItem(OFFLINE_CACHE_STATUS_KEY, JSON.stringify({ maxZoom, regions: statusRegions }));
