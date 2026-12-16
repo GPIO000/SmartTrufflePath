@@ -7346,36 +7346,42 @@ function renderOfflineSelectionCoverage(coverage, { errorMessage = '', loading =
 async function analyzeSelectedStyleCoverage(preferenze) {
   const coverage = await analyzeOfflineSelectionCoverage(preferenze);
   const selectedStyle = document.getElementById('offline-style-select')?.value || 'osm';
-  if (selectedStyle === 'topo' && coverage && Array.isArray(coverage.urlsByZoom)) {
+  if (coverage && Array.isArray(coverage.urlsByZoom)) {
     const cache = await caches.open(OFFLINE_MAP_CACHE_NAME).catch(() => null);
     let newTotal = 0;
     let newCached = 0;
     let newMissing = 0;
 
-    coverage.urlsByZoom = coverage.urlsByZoom
-      .filter((lvl) => Number(lvl.zoom) <= 15)
-      .map((lvl) => {
-        const sourceUrls = Array.isArray(lvl.tileUrls)
-          ? lvl.tileUrls
-          : (Array.isArray(lvl.missingUrls) ? lvl.missingUrls : []);
-        const topoTileUrls = sourceUrls.map((u) => u.replace('tile.openstreetmap.org', 'tile.opentopomap.org'));
-        return { ...lvl, tileUrls: topoTileUrls };
-      });
+    if (selectedStyle === 'topo') {
+      coverage.urlsByZoom = coverage.urlsByZoom
+        .filter((lvl) => Number(lvl.zoom) <= 15)
+        .map((lvl) => {
+          const sourceUrls = Array.isArray(lvl.tileUrls)
+            ? lvl.tileUrls
+            : (Array.isArray(lvl.missingUrls) ? lvl.missingUrls : []);
+          const topoTileUrls = sourceUrls.map((u) => u.replace('tile.openstreetmap.org', 'tile.opentopomap.org'));
+          return { ...lvl, tileUrls: topoTileUrls };
+        });
+    }
 
     for (const lvl of coverage.urlsByZoom) {
+      const sourceUrls = Array.isArray(lvl.tileUrls)
+        ? lvl.tileUrls
+        : (Array.isArray(lvl.missingUrls) ? lvl.missingUrls : []);
       const missingForLevel = [];
       let cachedForLevel = 0;
-      for (const topoUrl of lvl.tileUrls) {
-        const canonicalTopo = topoUrl.replace(/\/\/[a-c]\./, '//');
-        const hit = cache ? await cache.match(canonicalTopo) : null;
+      for (const tileUrl of sourceUrls) {
+        const canonicalUrl = tileUrl.replace(/\/\/[a-c]\./, '//');
+        const hit = cache ? ((await cache.match(canonicalUrl)) || (await cache.match(tileUrl))) : null;
         if (hit) {
           cachedForLevel++;
         } else {
-          missingForLevel.push(topoUrl);
+          missingForLevel.push(tileUrl);
         }
       }
+      lvl.tileUrls = sourceUrls;
       lvl.missingUrls = missingForLevel;
-      lvl.total = lvl.tileUrls.length;
+      lvl.total = sourceUrls.length;
       lvl.cached = cachedForLevel;
       lvl.missing = missingForLevel.length;
       lvl.isFullyCached = lvl.total > 0 && lvl.missing === 0;
