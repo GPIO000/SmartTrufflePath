@@ -8054,7 +8054,6 @@ async function eliminaTileOltreZoomSelezionato() {
         showToast(`Errore pulizia zoom: ${msg}`, 'error');
     }
     }
-}
 
 // ── Pulizia tile invalide (Improvement 4) ──────────────────────────────────────
 async function cleanupInvalidCachedTiles() {
