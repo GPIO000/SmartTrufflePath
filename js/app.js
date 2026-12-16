@@ -449,16 +449,25 @@ async function updateOfflineMapRuntimeStatusIndicator() {
         cachedTileCount = 0;
     }
     if (requestId !== offlineMapStatusRenderRequestId) return;
-  const isCapacitorNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
-  if (isCapacitorNative) {
-    const networkText = navigator.onLine ? 'Online' : 'Offline';
-    if (cachedTileCount > 0) {
-      renderStatus(`✅ Mappe offline attive (App Android). Tile disponibili in cache: ${cachedTileCount}. Stato rete: ${networkText}.`, OFFLINE_STATUS_COLOR_OK);
-    } else {
-      renderStatus('⚠️ Cache mappe vuota: seleziona almeno una regione per scaricarla offline.', '#f59e0b');
+    const isCapacitorNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    if (isCapacitorNative) {
+        const networkText = navigator.onLine ? 'Online' : 'Offline';
+        const savedStatus = readStorageJSON(OFFLINE_CACHE_STATUS_KEY, null);
+        const osmTotal = Array.isArray(savedStatus?.regions)
+            ? savedStatus.regions.reduce((sum, r) => sum + (r.osmCached || r.cached || 0), 0)
+            : 0;
+        const topoTotal = Array.isArray(savedStatus?.regions)
+            ? savedStatus.regions.reduce((sum, r) => sum + (r.topoCached || 0), 0)
+            : 0;
+        const effectiveCount = (osmTotal + topoTotal) > 0 ? (osmTotal + topoTotal) : cachedTileCount;
+
+        if (effectiveCount > 0) {
+            renderStatus(`✅ Mappe offline attive (App Android). Tile in cache: ${effectiveCount} (Street: ${osmTotal}, Topo: ${topoTotal}). Stato rete: ${networkText}.`, OFFLINE_STATUS_COLOR_OK);
+        } else {
+            renderStatus('⚠️ Cache mappe vuota: seleziona almeno una regione per scaricarla offline.', OFFLINE_STATUS_COLOR_WARNING);
+        }
+        return;
     }
-    return;
-  }
 
     if (!registration) {
         if (lastServiceWorkerRegistrationError?.message) {
