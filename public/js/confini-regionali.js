@@ -65,8 +65,8 @@
                 btn.style.fontWeight = 'bold';
                 btn.style.borderRadius = '8px';
                 btn.style.cursor = 'pointer';
-                btn.style.marginBottom = '92px';
-                btn.style.marginBottom = '75px';
+                btn.style.marginBottom = '105px';
+                
 
                 aggiornaStileBottone(btn);
 
