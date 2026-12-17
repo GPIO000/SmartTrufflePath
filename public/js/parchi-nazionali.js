@@ -3,7 +3,7 @@
 // =========================================================================
 (function initParchiNazionaliModule() {
     const STORAGE_KEY = 'smarttruffle_show_national_parks';
-    const GEOJSON_PATH = './query';
+    const GEOJSON_PATH = './parchi.geojson';
 
     let parksLayer = null;
     let isEnabled = localStorage.getItem(STORAGE_KEY) !== 'false';
