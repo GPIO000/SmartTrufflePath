@@ -1,0 +1,39 @@
+name: Aggiorna Sentieri CAI Offline (Una Tantum)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-cai-trails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Scarica e ottimizza Sentieri CAI Italia
+        run: |
+          npm install -g osmtogeojson mapshaper
+          mkdir -p public
+          API_URL="https://overpass-api.de"
+          QUERY='[out:json][timeout:180];area["ISO3166-1"="IT"]->.it;relation(area.it)["route"="hiking"]["operator"~"CAI|Club Alpino",i];out body;>;out skel qt;'
+          curl -s -f -X POST "$API_URL" --data-urlencode "data=$QUERY" -o cai_raw.osm.json
+          osmtogeojson cai_raw.osm.json > cai_full.geojson
+          mapshaper cai_full.geojson -filter-fields ref,name -simplify 15% keep-shapes -o precision=0.0001 format=geojson public/sentieri-cai.geojson
+          rm -f cai_raw.osm.json cai_full.geojson
+          ls -lh public/sentieri-cai.geojson
+
+      - name: Salva sentieri-cai.geojson nel repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add public/sentieri-cai.geojson
+          git commit -m "Aggiunti sentieri CAI Italia ottimizzati offline" || echo "Nessuna modifica"
+          git push
