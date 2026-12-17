@@ -1,15 +1,10 @@
 // =========================================================================
-// [MODULO ESTERNO] Card Introduttiva a Passaggi: Confini e Parchi Offline
+// [MODULO ESTERNO] Card Introduttiva a Passaggi: Confini e Parchi
 // =========================================================================
 (function initGuidaConfiniParchiWizard() {
-    const STORAGE_KEY = 'smarttruffle_guida_confini_parchi_vista_v1';
-
-    // Se l'utente l'ha già letta e confermata, non la mostra più
-    if (localStorage.getItem(STORAGE_KEY) === 'true') return;
-
     const SLIDES = [
         {
-            titolo: '🗺️ Confini Regionali Offline',
+            titolo: '🗺️ Confini Regionali',
             sottotitolo: '1. Limiti Amministrativi',
             testo: 'La linea rossa tratteggiata indica i confini tra le regioni italiane. È utile nei boschi per sapere sempre in quale regione ti trovi ai fini del tesserino e dei calendari di raccolta. Puoi attivarla o nasconderla in qualsiasi momento dal tasto "Confini: ON/OFF" in basso a sinistra.'
         },
@@ -21,14 +16,13 @@
         {
             titolo: '📏 Precisione e Avvertenze',
             sottotitolo: '3. Margine di Tolleranza sul Campo',
-            testo: 'Per funzionare 100% offline su tutto il territorio nazionale, i perimetri hanno una tolleranza indicativa di circa 30–100 metri (oltre al margine del GPS nel bosco). In prossimità di un confine, verifica sempre la segnaletica sul posto e i regolamenti dell\'Ente Parco.'
+            testo: 'I perimetri sono integrati nella mappa per funzionare sia con rete che in assenza di campo e hanno una tolleranza indicativa di circa 30–100 metri (oltre al margine del GPS nel bosco). In prossimità di un confine, verifica sempre la segnaletica sul posto e i regolamenti dell\'Ente Parco.'
         }
     ];
 
     let currentStep = 0;
 
     function altroModalAperto() {
-        // Verifica se l'Avviso di Responsabilità o un altro overlay è ancora visibile
         const candidates = document.querySelectorAll('[id*="disclaimer"], [id*="modal"], [class*="modal"], [class*="overlay"]');
         for (const el of candidates) {
             if (el.id === 'smarttruffle-guida-confini-overlay') continue;
@@ -108,7 +102,6 @@
                     currentStep++;
                     renderStep();
                 } else {
-                    localStorage.setItem(STORAGE_KEY, 'true');
                     overlay.remove();
                 }
             });
@@ -125,7 +118,6 @@
         renderStep();
     }
 
-    // Attende che l'app sia caricata e che l'Avviso di Responsabilità sia stato chiuso
     const checkTimer = setInterval(() => {
         const mapEl = document.getElementById('map');
         if (mapEl && !altroModalAperto()) {
