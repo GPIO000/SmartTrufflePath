@@ -9,9 +9,11 @@ jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - name: Elimina vecchie esecuzioni e mantieni solo le ultime 30
-        uses: Mattraks/delete-workflow-runs@v2
-        with:
-          retain_days: 0
-          keep_minimum_runs: 30
-          
+      - name: Elimina tutte le esecuzioni tranne le ultime 30
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run list --repo "${{ github.repository }}" --limit 1000 --json databaseId -q '.[30:][].databaseId' | while read -r run_id; do
+            echo "Elimino run $run_id..."
+            gh run delete "$run_id" --repo "${{ github.repository }}" || true
+          done
