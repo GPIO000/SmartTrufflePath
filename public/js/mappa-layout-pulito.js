@@ -1,5 +1,5 @@
 // =========================================================================
-// [MODULO ESTERNO] Layout Pulito Mappa + Meteo Destinazione solo in Pagina Dedicata
+// [MODULO ESTERNO] Layout Pulito Mappa + Meteo & Destinazione in Pagina Dedicata
 // =========================================================================
 (function initMappaLayoutPulito() {
     const STYLE_ID = 'smarttruffle-mappa-layout-pulito-css';
@@ -30,7 +30,7 @@
                 max-width: 100vw !important;
                 max-height: 100dvh !important;
                 margin: 0 !important;
-                padding: 20px 18px 95px 18px !important;
+                padding: 22px 18px 100px 18px !important;
                 background: #111827 !important;
                 color: #f3f4f6 !important;
                 border: none !important;
@@ -42,7 +42,7 @@
                 box-sizing: border-box !important;
             }
             .st-meteo-destinazione-integrato {
-                margin-top: 20px;
+                margin-top: 22px;
                 padding: 16px;
                 background: #1f2937;
                 border: 1px solid #374151;
@@ -52,8 +52,8 @@
             .st-btn-chiudi-meteo-dedicato {
                 display: block;
                 width: 100%;
-                margin-top: 22px;
-                padding: 14px;
+                margin-top: 24px;
+                padding: 15px;
                 background: #22c55e;
                 color: #ffffff;
                 border: none;
@@ -70,46 +70,44 @@
 
     function gestisciElementiMeteo() {
         const allEls = Array.from(document.querySelectorAll('div, button, span'));
+        let infoDestinazione = '';
 
-        // 1. Nasconde dalla mappa il badge compatto "Meteo destinazione"
-        let badgeDestinazione = null;
+        // 1. Intercetta il badge "Meteo destinazione" sulla mappa, ne legge i dati e lo nasconde dalla mappa
         for (const el of allEls) {
+            if (el.closest('.st-meteo-pagina-dedicata')) continue;
             const txt = (el.textContent || '').trim();
-            if (txt.includes('Meteo destinazione') && el.offsetHeight > 18 && el.offsetHeight < 65 && !el.classList.contains('st-meteo-pagina-dedicata')) {
-                badgeDestinazione = el;
+            if (txt.includes('Meteo destinazione') && el.offsetHeight > 16 && el.offsetHeight < 70) {
+                infoDestinazione = txt.replace(/Cache/gi, '').trim();
                 el.classList.add('st-badge-destinazione-nascosto');
             }
         }
 
-        // 2. Trasforma il dettaglio "Meteo posizione" aperto in pagina dedicata a tutto schermo
+        // 2. Intercetta QUALSIASI riquadro dettaglio meteo aperto ("Meteo ×" o "Meteo posizione ×")
         for (const el of allEls) {
             if (el.tagName !== 'DIV' || el.classList.contains('st-meteo-pagina-dedicata')) continue;
             const txt = el.textContent || '';
-            const isDettaglioPosizione = txt.includes('Meteo posizione')
-                && (txt.includes('Umidità') || txt.includes('cache locale') || txt.includes('Gibbosa') || txt.includes('km/h'))
-                && el.offsetHeight > 140
-                && el.offsetWidth > 180;
+            const hasMeteoHeader = txt.includes('Meteo ×') || txt.includes('Meteo posizione');
+            const hasForecastDetails = txt.includes('Umidità') || txt.includes('cache locale') || txt.includes('km/h') || txt.includes('Gibbosa');
 
-            if (isDettaglioPosizione) {
+            if (hasMeteoHeader && hasForecastDetails && el.offsetHeight > 140 && el.offsetWidth > 180) {
                 el.classList.add('st-meteo-pagina-dedicata');
 
-                // Se c'è una destinazione attiva, include il riepilogo Meteo Destinazione nella pagina dedicata
-                if (badgeDestinazione && !el.querySelector('.st-meteo-destinazione-integrato')) {
+                // Se c'è una destinazione attiva, mostra il blocco Meteo Destinazione nella pagina dedicata
+                if (infoDestinazione && !el.querySelector('.st-meteo-destinazione-integrato')) {
                     const destBox = document.createElement('div');
                     destBox.className = 'st-meteo-destinazione-integrato';
-                    const riepilogoDest = badgeDestinazione.textContent.replace('Cache', '').trim();
                     destBox.innerHTML = `
                         <div style="font-size:1.1rem; font-weight:800; color:#eab308; margin-bottom:6px;">
                             🎯 Meteo Destinazione
                         </div>
                         <div style="font-size:1rem; color:#e5e7eb;">
-                            ${riepilogoDest}
+                            ${infoDestinazione}
                         </div>
                     `;
                     el.appendChild(destBox);
                 }
 
-                // Pulsante grande per tornare alla mappa
+                // Aggiunge il pulsante grande per tornare alla mappa
                 if (!el.querySelector('.st-btn-chiudi-meteo-dedicato')) {
                     const closeTrigger = Array.from(el.querySelectorAll('button, span, div')).find(
                         btn => btn !== el && (btn.textContent.trim() === '×' || btn.textContent.trim() === '✕' || btn.textContent.includes('×'))
