@@ -1,10 +1,11 @@
 // =========================================================================
-// [MODULO ESTERNO] Layout Pulito Mappa + Meteo & Destinazione in Pagina Dedicata
+// [MODULO ESTERNO] Mappa Pulita + Pagina Meteo 2 Colonne (Dati Nativi App)
 // =========================================================================
-(function initMappaLayoutPulito() {
-    const STYLE_ID = 'smarttruffle-mappa-layout-pulito-css';
+(function initMappaLayoutPulitoNativo() {
+    const STYLE_ID = 'smarttruffle-mappa-2col-nativo-css';
+    let paginaAperta = false;
 
-    function iniettaStiliLayout() {
+    function iniettaStili() {
         if (document.getElementById(STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = STYLE_ID;
@@ -19,41 +20,51 @@
                 left: 10px !important;
                 z-index: 900 !important;
             }
-            .st-badge-destinazione-nascosto {
+            .st-nascondi-su-mappa {
                 display: none !important;
             }
-            .st-meteo-pagina-dedicata {
-                position: fixed !important;
-                inset: 0 !important;
-                width: 100vw !important;
-                height: 100dvh !important;
-                max-width: 100vw !important;
-                max-height: 100dvh !important;
-                margin: 0 !important;
-                padding: 22px 18px 100px 18px !important;
-                background: #111827 !important;
-                color: #f3f4f6 !important;
-                border: none !important;
-                border-radius: 0 !important;
-                z-index: 10000 !important;
-                overflow-y: auto !important;
-                font-size: 1.05rem !important;
-                line-height: 1.6 !important;
-                box-sizing: border-box !important;
-            }
-            .st-meteo-destinazione-integrato {
-                margin-top: 22px;
-                padding: 16px;
-                background: #1f2937;
-                border: 1px solid #374151;
-                border-radius: 14px;
+            #st-meteo-pagina-dedicata {
+                position: fixed;
+                inset: 0;
+                width: 100vw;
+                height: 100dvh;
+                background: #111827;
                 color: #f3f4f6;
+                z-index: 10005;
+                overflow-y: auto;
+                padding: 18px 10px 95px 10px;
+                box-sizing: border-box;
+                font-family: sans-serif;
             }
-            .st-btn-chiudi-meteo-dedicato {
+            .st-meteo-2col-wrapper {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+                align-items: start;
+            }
+            .st-meteo-col-box {
+                background: #1b291e;
+                border: 1px solid #2f4534;
+                border-radius: 14px;
+                padding: 12px 9px;
+                font-size: 0.86rem;
+                line-height: 1.45;
+                overflow-wrap: break-word;
+            }
+            .st-meteo-col-header {
+                font-size: 0.95rem;
+                font-weight: 800;
+                color: #eab308;
+                margin-bottom: 8px;
+                padding-bottom: 6px;
+                border-bottom: 1px solid #2f4534;
+                text-align: center;
+            }
+            .st-btn-chiudi-meteo {
                 display: block;
                 width: 100%;
-                margin-top: 24px;
-                padding: 15px;
+                margin-top: 18px;
+                padding: 14px;
                 background: #22c55e;
                 color: #ffffff;
                 border: none;
@@ -61,76 +72,150 @@
                 font-size: 1.05rem;
                 font-weight: 800;
                 cursor: pointer;
-                text-align: center;
                 box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
             }
         `;
         document.head.appendChild(style);
     }
 
-    function gestisciElementiMeteo() {
-        const allEls = Array.from(document.querySelectorAll('div, button, span'));
-        let infoDestinazione = '';
+    function trovaBadgeMeteo() {
+        const els = Array.from(document.querySelectorAll('div, button, span'));
+        let badgePos = null;
+        let badgeDest = null;
 
-        // 1. Intercetta il badge "Meteo destinazione" sulla mappa, ne legge i dati e lo nasconde dalla mappa
-        for (const el of allEls) {
-            if (el.closest('.st-meteo-pagina-dedicata')) continue;
+        for (const el of els) {
+            if (el.closest('#st-meteo-pagina-dedicata')) continue;
             const txt = (el.textContent || '').trim();
-            if (txt.includes('Meteo destinazione') && el.offsetHeight > 16 && el.offsetHeight < 70) {
-                infoDestinazione = txt.replace(/Cache/gi, '').trim();
-                el.classList.add('st-badge-destinazione-nascosto');
+            if (el.offsetHeight < 16 || el.offsetHeight > 70) continue;
+
+            if (txt.includes('Meteo destinazione')) {
+                badgeDest = el;
+            } else if (txt.includes('° Meteo') || txt.includes('Meteo posizione') || txt.includes('Meteo Cache')) {
+                badgePos = el;
             }
         }
+        return { badgePos, badgeDest };
+    }
 
-        // 2. Intercetta QUALSIASI riquadro dettaglio meteo aperto ("Meteo ×" o "Meteo posizione ×")
-        for (const el of allEls) {
-            if (el.tagName !== 'DIV' || el.classList.contains('st-meteo-pagina-dedicata')) continue;
+    function trovaPannelloDettaglio(tipo) {
+        const divs = Array.from(document.querySelectorAll('div'));
+        for (const el of divs) {
+            if (el.closest('#st-meteo-pagina-dedicata')) continue;
             const txt = el.textContent || '';
-            const hasMeteoHeader = txt.includes('Meteo ×') || txt.includes('Meteo posizione');
-            const hasForecastDetails = txt.includes('Umidità') || txt.includes('cache locale') || txt.includes('km/h') || txt.includes('Gibbosa');
+            const isDettaglio = (txt.includes('Umidità') || txt.includes('cache locale') || txt.includes('km/h') || txt.includes('Gibbosa'))
+                && el.offsetHeight > 120;
 
-            if (hasMeteoHeader && hasForecastDetails && el.offsetHeight > 140 && el.offsetWidth > 180) {
-                el.classList.add('st-meteo-pagina-dedicata');
+            if (!isDettaglio) continue;
+            if (tipo === 'dest' && txt.includes('Meteo destinazione')) return el;
+            if (tipo === 'pos' && (txt.includes('Meteo posizione') || (txt.includes('Meteo') && !txt.includes('Meteo destinazione')))) return el;
+        }
+        return null;
+    }
 
-                // Se c'è una destinazione attiva, mostra il blocco Meteo Destinazione nella pagina dedicata
-                if (infoDestinazione && !el.querySelector('.st-meteo-destinazione-integrato')) {
-                    const destBox = document.createElement('div');
-                    destBox.className = 'st-meteo-destinazione-integrato';
-                    destBox.innerHTML = `
-                        <div style="font-size:1.1rem; font-weight:800; color:#eab308; margin-bottom:6px;">
-                            🎯 Meteo Destinazione
-                        </div>
-                        <div style="font-size:1rem; color:#e5e7eb;">
-                            ${infoDestinazione}
-                        </div>
-                    `;
-                    el.appendChild(destBox);
-                }
+    function pulisciHtmlNativo(el) {
+        if (!el) return '';
+        const clone = el.cloneNode(true);
+        // Rimuove eventuali pulsanti '×' interni dal clone per pulizia
+        clone.querySelectorAll('button, span').forEach(b => {
+            if (b.textContent.trim() === '×' || b.textContent.trim() === '✕') b.remove();
+        });
+        return clone.innerHTML;
+    }
 
-                // Aggiunge il pulsante grande per tornare alla mappa
-                if (!el.querySelector('.st-btn-chiudi-meteo-dedicato')) {
-                    const closeTrigger = Array.from(el.querySelectorAll('button, span, div')).find(
-                        btn => btn !== el && (btn.textContent.trim() === '×' || btn.textContent.trim() === '✕' || btn.textContent.includes('×'))
+    function apriPaginaDedicataNativa() {
+        if (paginaAperta || document.getElementById('st-meteo-pagina-dedicata')) return;
+        paginaAperta = true;
+
+        const { badgePos, badgeDest } = trovaBadgeMeteo();
+
+        // Assicura che i pannelli nativi dell'app siano aperti per leggerne il contenuto aggiornato
+        if (badgePos && !trovaPannelloDettaglio('pos')) badgePos.click();
+        if (badgeDest && !trovaPannelloDettaglio('dest')) badgeDest.click();
+
+        setTimeout(() => {
+            const pannelloPos = trovaPannelloDettaglio('pos');
+            const pannelloDest = trovaPannelloDettaglio('dest');
+
+            const htmlPos = pannelloPos
+                ? pulisciHtmlNativo(pannelloPos)
+                : '<div style="color:#9ca3af; text-align:center; padding:16px 4px;">Dati meteo posizione non ancora disponibili.</div>';
+
+            const htmlDest = pannelloDest
+                ? pulisciHtmlNativo(pannelloDest)
+                : '<div style="color:#9ca3af; text-align:center; padding:16px 4px;">Nessuna destinazione attiva.<br><br>Imposta un punto sulla mappa per vedere qui le previsioni.</div>';
+
+            // Nasconde i riquadri sovrapposti sulla mappa mentre la pagina dedicata è aperta
+            if (pannelloPos) pannelloPos.classList.add('st-nascondi-su-mappa');
+            if (pannelloDest) pannelloDest.classList.add('st-nascondi-su-mappa');
+
+            const overlay = document.createElement('div');
+            overlay.id = 'st-meteo-pagina-dedicata';
+            overlay.innerHTML = `
+                <div style="text-align:center; font-size:1.12rem; font-weight:800; color:#f9fafb; margin-bottom:12px;">
+                    🌤️ Meteo Posizione & Destinazione
+                </div>
+                <div class="st-meteo-2col-wrapper">
+                    <div class="st-meteo-col-box">
+                        <div class="st-meteo-col-header">📍 Posizione</div>
+                        <div>${htmlPos}</div>
+                    </div>
+                    <div class="st-meteo-col-box">
+                        <div class="st-meteo-col-header">🎯 Destinazione</div>
+                        <div>${htmlDest}</div>
+                    </div>
+                </div>
+                <button id="st-btn-chiudi-meteo" class="st-btn-chiudi-meteo" type="button">
+                    ✕ Torna alla Mappa
+                </button>
+            `;
+            document.body.appendChild(overlay);
+
+            document.getElementById('st-btn-chiudi-meteo').addEventListener('click', () => {
+                // Chiude anche i pannelli nativi sottostanti simulando il clic sulla loro '×'
+                [pannelloPos, pannelloDest].forEach(p => {
+                    if (!p) return;
+                    p.classList.remove('st-nascondi-su-mappa');
+                    const closeX = Array.from(p.querySelectorAll('button, span, div')).find(
+                        btn => btn.textContent.trim() === '×' || btn.textContent.trim() === '✕'
                     );
-                    const backBtn = document.createElement('button');
-                    backBtn.type = 'button';
-                    backBtn.className = 'st-btn-chiudi-meteo-dedicato';
-                    backBtn.textContent = '✕ Torna alla Mappa';
-                    backBtn.addEventListener('click', () => {
-                        el.classList.remove('st-meteo-pagina-dedicata');
-                        if (closeTrigger) closeTrigger.click();
-                        else el.style.display = 'none';
-                    });
-                    el.appendChild(backBtn);
+                    if (closeX) closeX.click();
+                });
+                overlay.remove();
+                paginaAperta = false;
+            });
+        }, 120);
+    }
+
+    function aggiornaStatoMappa() {
+        const { badgePos, badgeDest } = trovaBadgeMeteo();
+
+        // Nasconde dalla mappa il badge "Meteo destinazione"
+        if (badgeDest) {
+            badgeDest.classList.add('st-nascondi-su-mappa');
+        }
+
+        // Intercetta il tocco sul badge "Meteo posizione" della mappa per aprire le 2 colonne
+        if (badgePos && !badgePos._st2ColListener) {
+            badgePos._st2ColListener = true;
+            badgePos.style.cursor = 'pointer';
+            badgePos.addEventListener('click', (e) => {
+                if (!paginaAperta) {
+                    e.stopImmediatePropagation();
+                    apriPaginaDedicataNativa();
                 }
-            }
+            }, true);
+        }
+
+        // Se l'app apre da sola un pannello dettaglio sulla mappa, lo sposta nella pagina dedicata
+        if (!paginaAperta && (trovaPannelloDettaglio('pos') || trovaPannelloDettaglio('dest'))) {
+            apriPaginaDedicataNativa();
         }
     }
 
-    iniettaStiliLayout();
+    iniettaStili();
     const observer = new MutationObserver(() => {
-        iniettaStiliLayout();
-        gestisciElementiMeteo();
+        iniettaStili();
+        aggiornaStatoMappa();
     });
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    observer.observe(document.body, { childList: true, subtree: true });
 })();
