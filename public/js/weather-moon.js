@@ -347,6 +347,7 @@ function renderCurrent() {
     }
     else hidePanel(CURRENT_WIDGET_ID);
     attachToggle(CURRENT_WIDGET_ID, () => _currentState);
+    if (typeof window._wmSyncDedicatedPage === 'function') window._wmSyncDedicatedPage();
 }
 
 function renderDestination() {
@@ -356,10 +357,11 @@ function renderDestination() {
         showPanel(DESTINATION_WIDGET_ID, _destinationState.data, _destinationState.label, _destinationState.status, _destinationState.dataSource);
         bindPanelClose(DESTINATION_WIDGET_ID, () => _destinationState);
     }
+        
     else hidePanel(DESTINATION_WIDGET_ID);
     attachToggle(DESTINATION_WIDGET_ID, () => _destinationState);
+    if (typeof window._wmSyncDedicatedPage === 'function') window._wmSyncDedicatedPage();
 }
-
 function clearDestinationWeather() {
     _destinationState = null;
     const destinationWidget = document.getElementById(DESTINATION_WIDGET_ID);
@@ -532,22 +534,27 @@ onConnectivityChange((online) => {
 // =========================================================================
 (function initWeatherDedicatedPage() {
     const STYLE_ID = 'wm-dedicated-page-style';
+    let isSyncing = false;
 
     function injectStyles() {
         if (document.getElementById(STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = STYLE_ID;
         style.textContent = `
-            body.wm-dedicated-open {
-                overflow: hidden !important;
+            #weather-moon-widget-panel,
+            #weather-destination-widget-panel {
+                display: none !important;
             }
             #wm-dedicated-backdrop {
                 position: fixed;
                 inset: 0;
+                width: 100vw;
+                height: 100dvh;
                 background: #0f172a;
-                z-index: 9990;
+                color: #f3f4f6;
+                z-index: 99999;
                 overflow-y: auto;
-                padding: 18px 14px 90px 14px;
+                padding: 18px 14px 95px 14px;
                 box-sizing: border-box;
                 display: flex;
                 flex-direction: column;
@@ -555,6 +562,7 @@ onConnectivityChange((online) => {
             }
             #wm-dedicated-backdrop .wm-panel {
                 position: static !important;
+                display: block !important;
                 width: 100% !important;
                 max-width: 100% !important;
                 margin: 0 !important;
@@ -611,73 +619,70 @@ onConnectivityChange((online) => {
     function closeAllWeatherPanels() {
         if (_currentState) _currentState.expanded = false;
         if (_destinationState) _destinationState.expanded = false;
-        renderCurrent();
-        renderDestination();
         const backdrop = document.getElementById('wm-dedicated-backdrop');
         if (backdrop) backdrop.remove();
-        document.body.classList.remove('wm-dedicated-open');
+        renderCurrent();
+        renderDestination();
     }
 
-    function syncDedicatedPage() {
-        injectStyles();
-        const curOpen = Boolean(_currentState && _currentState.expanded);
-        const destOpen = Boolean(_destinationState && _destinationState.expanded);
+    window._wmSyncDedicatedPage = function syncDedicatedPage() {
+        if (isSyncing) return;
+        isSyncing = true;
+        try {
+            injectStyles();
+            const curOpen = Boolean(_currentState && _currentState.expanded);
+            const destOpen = Boolean(_destinationState && _destinationState.expanded);
 
-        if (!curOpen && !destOpen) {
-            const old = document.getElementById('wm-dedicated-backdrop');
-            if (old) old.remove();
-            document.body.classList.remove('wm-dedicated-open');
-            return;
-        }
-
-        // Se c'è una destinazione attiva, la espande automaticamente insieme alla posizione
-        if (_destinationState && _destinationState.data && !_destinationState.expanded) {
-            _destinationState.expanded = true;
-            renderDestination();
-        }
-        if (_currentState && _currentState.data && !_currentState.expanded) {
-            _currentState.expanded = true;
-            renderCurrent();
-        }
-
-        document.body.classList.add('wm-dedicated-open');
-        let backdrop = document.getElementById('wm-dedicated-backdrop');
-        if (!backdrop) {
-            backdrop = document.createElement('div');
-            backdrop.id = 'wm-dedicated-backdrop';
-            document.body.appendChild(backdrop);
-        }
-
-        backdrop.innerHTML = '';
-
-        const curPanel = document.getElementById('weather-moon-widget-panel');
-        const destPanel = document.getElementById('weather-destination-widget-panel');
-
-        [curPanel, destPanel].forEach((panel) => {
-            if (panel && panel.innerHTML.trim()) {
-                const clone = panel.cloneNode(true);
-                const closeBtn = clone.querySelector('.wm-close');
-                if (closeBtn) {
-                    closeBtn.textContent = '✕ Chiudi';
-                    closeBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        closeAllWeatherPanels();
-                    };
-                }
-                backdrop.appendChild(clone);
+            if (!curOpen && !destOpen) {
+                const old = document.getElementById('wm-dedicated-backdrop');
+                if (old) old.remove();
+                return;
             }
-        });
 
-        const backBtn = document.createElement('button');
-        backBtn.id = 'wm-dedicated-back-btn';
-        backBtn.type = 'button';
-        backBtn.textContent = '← Torna alla Mappa';
-        backBtn.onclick = closeAllWeatherPanels;
-        backdrop.appendChild(backBtn);
-    }
+            if (_destinationState && _destinationState.data && !_destinationState.expanded) {
+                _destinationState.expanded = true;
+                showPanel(DESTINATION_WIDGET_ID, _destinationState.data, _destinationState.label, _destinationState.status, _destinationState.dataSource);
+            }
+            if (_currentState && _currentState.data && !_currentState.expanded) {
+                _currentState.expanded = true;
+                showPanel(CURRENT_WIDGET_ID, _currentState.data, _currentState.label, _currentState.status, _currentState.dataSource);
+            }
 
-    const observer = new MutationObserver(() => {
-        syncDedicatedPage();
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+            let backdrop = document.getElementById('wm-dedicated-backdrop');
+            if (!backdrop) {
+                backdrop = document.createElement('div');
+                backdrop.id = 'wm-dedicated-backdrop';
+                document.body.appendChild(backdrop);
+            }
+            backdrop.innerHTML = '';
+
+            const curPanel = document.getElementById('weather-moon-widget-panel');
+            const destPanel = document.getElementById('weather-destination-widget-panel');
+
+            [curPanel, destPanel].forEach((panel) => {
+                if (panel && panel.innerHTML.trim()) {
+                    const clone = panel.cloneNode(true);
+                    clone.removeAttribute('id');
+                    const closeBtn = clone.querySelector('.wm-close');
+                    if (closeBtn) {
+                        closeBtn.textContent = '✕ Chiudi';
+                        closeBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            closeAllWeatherPanels();
+                        };
+                    }
+                    backdrop.appendChild(clone);
+                }
+            });
+
+            const backBtn = document.createElement('button');
+            backBtn.id = 'wm-dedicated-back-btn';
+            backBtn.type = 'button';
+            backBtn.textContent = '← Torna alla Mappa';
+            backBtn.onclick = closeAllWeatherPanels;
+            backdrop.appendChild(backBtn);
+        } finally {
+            isSyncing = false;
+        }
+    };
 })();
