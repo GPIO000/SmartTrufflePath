@@ -31,6 +31,7 @@ const LOCAL_ASSETS = [
   './js/sw-utils.js',
   './js/truffle-forecast.js',
   './js/weather-moon.js',
+  './js/pdf-a4-helper.js',
   './vendor/leaflet/leaflet.css',
   './vendor/leaflet/leaflet.js',
   './vendor/leaflet/images/layers.png',
