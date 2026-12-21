@@ -1039,3 +1039,13 @@ textarea:focus-visible {
 [data-action*="shareApp"] {
     display: none !important;
 }
+@media print {
+    #active-module-view * {
+        background: transparent !important;
+        background-color: transparent !important;
+        background-image: none !important;
+        color: #111827 !important;
+        text-shadow: none !important;
+        box-shadow: none !important;
+    }
+}
