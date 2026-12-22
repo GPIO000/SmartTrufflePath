@@ -47,8 +47,8 @@ jobs:
 
       - name: Ripristina Keystore fisso
         run: |
-          mkdir -p ./android
-          echo "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" | base64 -d > ./android/debug.keystore
+          mkdir -p ~/.android
+          echo "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" | base64 -d > ~/.android/debug.keystore
 
       - name: Aggiorna versione automatica APK
         run: |
@@ -73,5 +73,4 @@ jobs:
           name: SmartTrufflePath v1.0.${{ github.run_number }}
           files: |
             SmartTrufflePath-1.0.${{ github.run_number }}.apk
-            android/app/build/output/bundle/release/app-release.aab
-
+            android/app/build/outputs/bundle/release/app-release.aab
