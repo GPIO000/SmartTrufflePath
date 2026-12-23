@@ -1,0 +1,65 @@
+/* =========================================================
+   PERSONALIZZAZIONE BARRA LATERALE (drawer-custom.css)
+   Palette: Verde Bosco Naturale (#1a241b / #e6b83a / #e8ede8)
+   ========================================================= */
+
+/* 1. Header adattato alla barra di stato superiore Android */
+#app-drawer .drawer-header {
+    min-height: calc(54px + var(--safe-area-top, 0px));
+    padding: calc(var(--safe-area-top, 0px) + 6px) 16px 6px;
+}
+
+/* 2. Area scorrevole e card più compatte */
+#app-drawer .drawer-content {
+    padding: 12px 14px;
+}
+
+#app-drawer .drawer-section {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: #1a241b;
+    border: 1px solid #344636;
+}
+
+#app-drawer .drawer-section h3 {
+    margin-bottom: 8px;
+    font-size: 0.72rem;
+    color: #e6b83a;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* 3. Pulsanti più snelli e testo ben allineato */
+#app-drawer .drawer-section button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    line-height: 1.25;
+    text-align: left;
+    color: #e8ede8;
+}
+
+#app-drawer .drawer-section button:last-child {
+    margin-bottom: 0;
+}
+
+/* 4. Evidenziazione rossa per l'emergenza 112 */
+#app-drawer .drawer-section button[data-action*="emergency"],
+#app-drawer .drawer-section button[data-action-args*="emergency"] {
+    background: linear-gradient(180deg, rgba(187, 93, 80, 0.42), rgba(159, 71, 59, 0.30)) !important;
+    border-color: rgba(239, 68, 68, 0.55) !important;
+    color: #fecaca !important;
+    font-weight: 700;
+}
+
+/* 5. Footer più sottile per lasciare spazio ai menu */
+#app-drawer .drawer-version-footer {
+    padding: 6px 16px;
+    font-size: 0.7rem;
+}
