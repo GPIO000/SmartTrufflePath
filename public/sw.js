@@ -21,6 +21,7 @@ const LOCAL_ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './js/drawer-enhance.js',
+  './js/drawer-icons.js',
   './js/app.js',
   './js/storage-sync.js',
   './js/fiscal-utils.js',
