@@ -23,6 +23,7 @@ const LOCAL_ASSETS = [
   './js/drawer-enhance.js',
   './js/drawer-icons.js',
   './js/map-ui-enhance.js',
+  './js/reset-and-backup-notes.js',
   './js/app.js',
   './js/storage-sync.js',
   './js/fiscal-utils.js',
