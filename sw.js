@@ -25,7 +25,6 @@ const LOCAL_ASSETS = [
   './js/map-ui-enhance.js',
   './js/reset-and-backup-notes.js',
   './js/backup-fix-android.js',
-  './js/backup-fix-android.js',
   './js/app.js',
   './js/storage-sync.js',
   './js/fiscal-utils.js',
