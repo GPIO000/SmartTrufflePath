@@ -1,0 +1,913 @@
+/**
+ * SmartTrufflePath - Potenziamento Completo:
+ * 1. Quota reale manuale nel Registro Giornaliero Ritrovamenti (memorizzata per ogni luogo).
+ * 2. Sincronizzazione automatica dal Registro Ritrovamenti alle card di Previsione Uscita Tartufi.
+ * 3. Potenziamento completo di "Dove Andare Oggi":
+ *    - Riconoscimento regione specifica del punto (es. Provincia di Isernia -> Molise), non solo GPS di casa.
+ *    - Riconoscimento automatico della specie dal titolo/marker del punto (es. Bianco Pregiato -> ID 0).
+ *    - Collegamento flessibile con lo storico raccolte per luogo/comune (es. "Pizzone").
+ *    - Analisi meteo reale degli ultimi 15 giorni (pioggia 15gg, umidità suolo, temperatura, luna) sulle coordinate di ogni singola tartufaia, portando l'indice completo a /100.
+ */
+(function () {
+  'use strict';
+
+  const ALTITUDE_MAP_KEY = 'smarttruffle_luoghi_altitudini';
+  const FORECAST_CUSTOM_ALT_KEY = 'smarttruffle_forecast_custom_altitudes';
+  const STYLE_ID = 'smarttruffle-forecast-sync-style';
+
+  const CSS = `
+    .st-altitude-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: rgba(20, 28, 21, 0.85);
+      border: 1px solid #344636;
+      border-radius: 12px;
+    }
+
+    .st-altitude-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .st-altitude-row input {
+      flex: 1;
+      min-width: 0;
+      margin: 0 !important;
+    }
+
+    .st-altitude-save-btn {
+      background: linear-gradient(180deg, #5c7c54 0%, #4a6643 100%);
+      border: 1px solid rgba(230, 184, 58, 0.45);
+      border-radius: 11px;
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .st-auto-harvest-badge {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(75, 110, 66, 0.24);
+      border: 1px solid rgba(230, 184, 58, 0.45);
+      color: #f3f6f3;
+      font-size: 0.8rem;
+    }
+
+    .st-auto-harvest-badge strong {
+      color: #e6b83a;
+    }
+
+    .st-feedback-btn-active {
+      outline: 2px solid #e6b83a !important;
+      box-shadow: 0 0 0 2px rgba(230, 184, 58, 0.35), 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+      font-weight: 700 !important;
+    }
+
+    .st-dove-meteo-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0;
+    }
+
+    .st-dove-pill {
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(20, 28, 21, 0.9);
+      border: 1px solid #344636;
+      color: #cbd5cb;
+      font-size: 0.74rem;
+    }
+  `;
+
+  const PROVINCIA_TO_REGIONE = {
+    'l aquila': 'Abruzzo', 'aquila': 'Abruzzo', 'teramo': 'Abruzzo', 'pescara': 'Abruzzo', 'chieti': 'Abruzzo',
+    'potenza': 'Basilicata', 'matera': 'Basilicata',
+    'catanzaro': 'Calabria', 'cosenza': 'Calabria', 'crotone': 'Calabria', 'reggio calabria': 'Calabria', 'vibo valentia': 'Calabria',
+    'napoli': 'Campania', 'caserta': 'Campania', 'salerno': 'Campania', 'avellino': 'Campania', 'benevento': 'Campania',
+    'bologna': 'Emilia-Romagna', 'ferrara': 'Emilia-Romagna', 'forli': 'Emilia-Romagna', 'cesena': 'Emilia-Romagna',
+    'modena': 'Emilia-Romagna', 'parma': 'Emilia-Romagna', 'piacenza': 'Emilia-Romagna', 'ravenna': 'Emilia-Romagna', 'reggio emilia': 'Emilia-Romagna', 'rimini': 'Emilia-Romagna',
+    'trieste': 'Friuli-Venezia Giulia', 'udine': 'Friuli-Venezia Giulia', 'gorizia': 'Friuli-Venezia Giulia', 'pordenone': 'Friuli-Venezia Giulia',
+    'roma': 'Lazio', 'frosinone': 'Lazio', 'latina': 'Lazio', 'rieti': 'Lazio', 'viterbo': 'Lazio',
+    'genova': 'Liguria', 'imperia': 'Liguria', 'la spezia': 'Liguria', 'savona': 'Liguria',
+    'milano': 'Lombardia', 'bergamo': 'Lombardia', 'brescia': 'Lombardia', 'como': 'Lombardia', 'cremona': 'Lombardia',
+    'lecco': 'Lombardia', 'lodi': 'Lombardia', 'mantova': 'Lombardia', 'monza': 'Lombardia', 'pavia': 'Lombardia', 'sondrio': 'Lombardia', 'varese': 'Lombardia',
+    'ancona': 'Marche', 'ascoli piceno': 'Marche', 'fermo': 'Marche', 'macerata': 'Marche', 'pesaro': 'Marche', 'urbino': 'Marche',
+    'campobasso': 'Molise', 'isernia': 'Molise',
+    'torino': 'Piemonte', 'alessandria': 'Piemonte', 'asti': 'Piemonte', 'biella': 'Piemonte', 'cuneo': 'Piemonte', 'novara': 'Piemonte', 'verbano': 'Piemonte', 'vercelli': 'Piemonte',
+    'bari': 'Puglia', 'barletta': 'Puglia', 'brindisi': 'Puglia', 'foggia': 'Puglia', 'lecce': 'Puglia', 'taranto': 'Puglia',
+    'cagliari': 'Sardegna', 'nuoro': 'Sardegna', 'oristano': 'Sardegna', 'sassari': 'Sardegna', 'sud sardegna': 'Sardegna',
+    'palermo': 'Sicilia', 'agrigento': 'Sicilia', 'caltanissetta': 'Sicilia', 'catania': 'Sicilia', 'enna': 'Sicilia', 'messina': 'Sicilia', 'ragusa': 'Sicilia', 'siracusa': 'Sicilia', 'trapani': 'Sicilia',
+    'firenze': 'Toscana', 'arezzo': 'Toscana', 'grosseto': 'Toscana', 'livorno': 'Toscana', 'lucca': 'Toscana', 'massa': 'Toscana', 'carrara': 'Toscana', 'pisa': 'Toscana', 'pistoia': 'Toscana', 'prato': 'Toscana', 'siena': 'Toscana',
+    'trento': 'Trentino-Alto Adige', 'bolzano': 'Trentino-Alto Adige',
+    'perugia': 'Umbria', 'terni': 'Umbria',
+    'aosta': "Valle d'Aosta",
+    'venezia': 'Veneto', 'belluno': 'Veneto', 'padova': 'Veneto', 'rovigo': 'Veneto', 'treviso': 'Veneto', 'verona': 'Veneto', 'vicenza': 'Veneto'
+  };
+
+  const SPECIES_CATALOG = [
+    { id: 0, shortName: 'Bianco Pregiato (T. magnatum)', keywords: ['magnatum', 'bianco pregiato', 'tartufo bianco'], rainOpt: [35, 95], soilOpt: [0.22, 0.38], tempOpt: [6, 16] },
+    { id: 1, shortName: 'Nero Pregiato (T. melanosporum)', keywords: ['melanosporum', 'nero pregiato', 'norcia'], rainOpt: [25, 75], soilOpt: [0.16, 0.30], tempOpt: [4, 14] },
+    { id: 2, shortName: 'Nero Liscio (T. macrosporum)', keywords: ['macrosporum', 'nero liscio'], rainOpt: [35, 90], soilOpt: [0.22, 0.36], tempOpt: [8, 18] },
+    { id: 3, shortName: 'Brumale (T. brumale)', keywords: ['brumale', 'moscatuto', 'invernale'], rainOpt: [30, 85], soilOpt: [0.20, 0.35], tempOpt: [3, 13] },
+    { id: 4, shortName: 'Brumale Moscato (T. brumale moschatum)', keywords: ['moschatum', 'moscato'], rainOpt: [30, 85], soilOpt: [0.20, 0.35], tempOpt: [3, 13] },
+    { id: 5, shortName: 'Scorzone Estivo (T. aestivum)', keywords: ['aestivum', 'scorzone estivo', 'scorzone'], rainOpt: [20, 70], soilOpt: [0.14, 0.28], tempOpt: [15, 26] },
+    { id: 6, shortName: 'Uncinato (T. uncinatum)', keywords: ['uncinatum', 'uncinato'], rainOpt: [30, 80], soilOpt: [0.18, 0.32], tempOpt: [8, 18] },
+    { id: 7, shortName: 'Bianchetto / Marzuolo (T. borchii)', keywords: ['borchii', 'albidum', 'bianchetto', 'marzuolo'], rainOpt: [25, 75], soilOpt: [0.16, 0.30], tempOpt: [5, 15] },
+    { id: 8, shortName: 'Nero Ordinario / Bagnolese (T. mesentericum)', keywords: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'], rainOpt: [30, 85], soilOpt: [0.18, 0.34], tempOpt: [7, 17] }
+  ];
+
+  const MESI_IT = {
+    gennaio: 1, gen: 1,
+    febbraio: 2, feb: 2,
+    marzo: 3, mar: 3,
+    aprile: 4, apr: 4,
+    maggio: 5, mag: 5,
+    giugno: 6, giu: 6,
+    luglio: 7, lug: 7,
+    agosto: 8, ago: 8,
+    settembre: 9, set: 9,
+    ottobre: 10, ott: 10,
+    novembre: 11, nov: 11,
+    dicembre: 12, dic: 12
+  };
+
+  let doveRenderToken = 0;
+
+  function injectStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    document.head.appendChild(style);
+  }
+
+  function readJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJSON(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // ignore
+    }
+  }
+
+  function normalizeText(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9àèéìòù]+/gi, ' ')
+      .trim();
+  }
+
+  function extractPlaceCoreName(note) {
+    const raw = String(note || '').split('—')[0].split(' - ')[0].trim();
+    const withoutProv = raw.replace(/provincia\s+di\s+[a-zàèéìòù\s]+$/i, '').trim();
+    return withoutProv || raw;
+  }
+
+  function detectRegionForPoi(poi, fallbackRegion) {
+    const noteNorm = normalizeText(poi?.note || '');
+    for (const [prov, reg] of Object.entries(PROVINCIA_TO_REGIONE)) {
+      if (noteNorm.includes(prov)) {
+        return reg;
+      }
+    }
+    const allRegions = Object.values(PROVINCIA_TO_REGIONE);
+    for (const reg of allRegions) {
+      if (noteNorm.includes(normalizeText(reg))) {
+        return reg;
+      }
+    }
+    return fallbackRegion || 'Campania';
+  }
+
+  function detectSpeciesFromPoi(poi, harvestHistory) {
+    const noteNorm = normalizeText(poi?.note || '');
+    for (const sp of SPECIES_CATALOG) {
+      if (sp.keywords.some((kw) => noteNorm.includes(kw))) {
+        return sp;
+      }
+    }
+
+    const corePlace = normalizeText(extractPlaceCoreName(poi?.note || ''));
+    if (corePlace && Array.isArray(harvestHistory)) {
+      const matchingHarvests = harvestHistory.filter((h) => {
+        const luogoNorm = normalizeText(h?.luogo || '');
+        return luogoNorm && (luogoNorm.includes(corePlace) || corePlace.includes(luogoNorm));
+      });
+      if (matchingHarvests.length > 0) {
+        const lastSpeciesStr = normalizeText(matchingHarvests[matchingHarvests.length - 1].specie || '');
+        const found = SPECIES_CATALOG.find((sp) => sp.keywords.some((kw) => lastSpeciesStr.includes(kw)));
+        if (found) return found;
+      }
+    }
+
+    return null;
+  }
+
+  function isDateInLegalPeriod(periodStr, dateObj) {
+    if (!periodStr || typeof periodStr !== 'string') return false;
+    const segments = periodStr.split(/\s+e\s+|;/i);
+    const curMonth = dateObj.getMonth() + 1;
+    const curDay = dateObj.getDate();
+    const curMD = curMonth * 100 + curDay;
+
+    for (const seg of segments) {
+      const m = seg.match(/(\d{1,2})\s*(?:°|ª)?\s*([a-zA-Zà-ù]+|\d{1,2})\s*[-–a-z\s]+?(\d{1,2})\s*(?:°|ª)?\s*([a-zA-Zà-ù]+|\d{1,2})/i);
+      if (!m) continue;
+      const d1 = parseInt(m[1], 10);
+      const m1Raw = m[2].toLowerCase();
+      const m1 = /^\d+$/.test(m1Raw) ? parseInt(m1Raw, 10) : (MESI_IT[m1Raw] || 0);
+
+      const d2 = parseInt(m[3], 10);
+      const m2Raw = m[4].toLowerCase();
+      const m2 = /^\d+$/.test(m2Raw) ? parseInt(m2Raw, 10) : (MESI_IT[m2Raw] || 0);
+
+      if (!m1 || !m2) continue;
+      const startMD = m1 * 100 + d1;
+      const endMD = m2 * 100 + d2;
+
+      if (startMD <= endMD) {
+        if (curMD >= startMD && curMD <= endMD) return true;
+      } else if (curMD >= startMD || curMD <= endMD) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function calculateMoonBonus(dateObj) {
+    const synodicMonth = 29.53058867;
+    const knownNewMoon = new Date('2000-01-06T18:14:00Z').getTime();
+    const daysSince = (dateObj.getTime() - knownNewMoon) / 86400000;
+    const phase = ((daysSince % synodicMonth) + synodicMonth) % synodicMonth;
+    if (phase >= 7 && phase <= 18) return { bonus: 6, label: 'Luna favorevole' };
+    return { bonus: 3, label: 'Luna neutra' };
+  }
+
+  function haversineMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  async function fetchPoiWeatherSummary(lat, lng) {
+    const cacheKey = `st_dove_meteo_${Number(lat).toFixed(2)}_${Number(lng).toFixed(2)}`;
+    const cached = readJSON(cacheKey, null);
+    if (cached && cached.ts && (Date.now() - cached.ts) < 3600000) {
+      return cached.data;
+    }
+
+    if (!navigator.onLine) return cached?.data || null;
+
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(Number(lat).toFixed(4))}&longitude=${encodeURIComponent(Number(lng).toFixed(4))}&past_days=15&forecast_days=1&daily=precipitation_sum,temperature_2m_mean&hourly=soil_moisture_1_to_3cm,relative_humidity_2m&timezone=Europe%2FRome`;
+    const resp = await fetch(url);
+    if (!resp.ok) return cached?.data || null;
+    const json = await resp.json();
+
+    const dailyPrecip = Array.isArray(json?.daily?.precipitation_sum) ? json.daily.precipitation_sum : [];
+    const dailyTemp = Array.isArray(json?.daily?.temperature_2m_mean) ? json.daily.temperature_2m_mean : [];
+    const hourlySoil = Array.isArray(json?.hourly?.soil_moisture_1_to_3cm) ? json.hourly.soil_moisture_1_to_3cm : [];
+
+    const rain15 = dailyPrecip.slice(0, 15).reduce((sum, v) => sum + (Number(v) || 0), 0);
+    const recentTemps = dailyTemp.slice(-7).filter((v) => Number.isFinite(Number(v)));
+    const avgTemp7 = recentTemps.length
+      ? recentTemps.reduce((sum, v) => sum + Number(v), 0) / recentTemps.length
+      : null;
+    const recentSoil = hourlySoil.slice(-48).filter((v) => Number.isFinite(Number(v)));
+    const avgSoil = recentSoil.length
+      ? recentSoil.reduce((sum, v) => sum + Number(v), 0) / recentSoil.length
+      : null;
+
+    const summary = {
+      rain15: Math.round(rain15 * 10) / 10,
+      avgTemp7: avgTemp7 !== null ? Math.round(avgTemp7 * 10) / 10 : null,
+      avgSoil: avgSoil !== null ? Math.round(avgSoil * 100) / 100 : null
+    };
+
+    writeJSON(cacheKey, { ts: Date.now(), data: summary });
+    return summary;
+  }
+
+  function evaluatePoiScore100(poi, regionName, regionCalendar, speciesObj, harvestHistory, feedbackHistory, weatherData, today) {
+    const reasons = [];
+    let score = 0;
+
+    // A. Stagione & Calendario Regionale (0 - 30 pt)
+    if (speciesObj && regionCalendar && regionCalendar[speciesObj.id]) {
+      const legalPeriod = regionCalendar[speciesObj.id];
+      const legalOpen = isDateInLegalPeriod(legalPeriod, today);
+      if (legalOpen) {
+        score += 30;
+        reasons.push(`Raccolta aperta in ${regionName} (${legalPeriod})`);
+      } else {
+        score += 4;
+        reasons.push(`Fuori periodo in ${regionName} (${legalPeriod})`);
+      }
+    } else if (speciesObj) {
+      score += 14;
+      reasons.push(`Calendario ${regionName} non compilato per ${speciesObj.shortName.split('(')[0].trim()}`);
+    } else {
+      score += 12;
+      reasons.push(`Specie non specificata nel punto (regione: ${regionName})`);
+    }
+
+    // B. Meteo locale degli ultimi 15 giorni sulle coordinate del punto (0 - 35 pt)
+    if (weatherData) {
+      const [minRain, maxRain] = speciesObj ? speciesObj.rainOpt : [25, 85];
+      if (weatherData.rain15 >= minRain && weatherData.rain15 <= maxRain) {
+        score += 18;
+        reasons.push(`Piogge 15gg ottimali (${weatherData.rain15} mm)`);
+      } else if (weatherData.rain15 >= minRain * 0.5) {
+        score += 11;
+        reasons.push(`Piogge 15gg discrete (${weatherData.rain15} mm)`);
+      } else {
+        score += 4;
+        reasons.push(`Terreno asciutto (${weatherData.rain15} mm in 15gg)`);
+      }
+
+      if (weatherData.avgSoil !== null) {
+        const [minSoil, maxSoil] = speciesObj ? speciesObj.soilOpt : [0.16, 0.35];
+        if (weatherData.avgSoil >= minSoil && weatherData.avgSoil <= maxSoil) {
+          score += 10;
+        } else {
+          score += 5;
+        }
+      } else {
+        score += 5;
+      }
+
+      if (weatherData.avgTemp7 !== null) {
+        const [minT, maxT] = speciesObj ? speciesObj.tempOpt : [5, 18];
+        if (weatherData.avgTemp7 >= minT && weatherData.avgTemp7 <= maxT) {
+          score += 7;
+        } else {
+          score += 3;
+        }
+      } else {
+        score += 4;
+      }
+    } else {
+      score += 15;
+      reasons.push('Meteo locale offline (stima basata su storico e calendario)');
+    }
+
+    // C. Storico raccolte & riposo della tartufaia (0 - 29 pt)
+    const corePlace = normalizeText(extractPlaceCoreName(poi?.note || ''));
+    const matchingHarvests = (harvestHistory || []).filter((h) => {
+      const luogoNorm = normalizeText(h?.luogo || '');
+      return corePlace && luogoNorm && (luogoNorm.includes(corePlace) || corePlace.includes(luogoNorm));
+    });
+
+    const matchingFeedback = (feedbackHistory || []).filter((f) => {
+      const locNorm = normalizeText(f?.locationLabel || '');
+      return corePlace && locNorm && (locNorm.includes(corePlace) || corePlace.includes(locNorm));
+    });
+
+    const allVisitDates = [
+      ...matchingHarvests.map((h) => h.data),
+      ...matchingFeedback.map((f) => f.date)
+    ].filter(Boolean).sort();
+
+    if (matchingHarvests.length > 0) {
+      const totalGrams = matchingHarvests.reduce((sum, h) => sum + (parseFloat(h.peso) || 0), 0);
+      const historyBonus = Math.min(17, 8 + matchingHarvests.length * 3);
+      score += historyBonus;
+      reasons.push(`Storico positivo: ${matchingHarvests.length} raccolte (${Math.round(totalGrams)}g totali)`);
+    } else {
+      score += 6;
+      reasons.push('Nessuna raccolta ancora registrata su questo luogo');
+    }
+
+    if (allVisitDates.length > 0) {
+      const lastDateStr = allVisitDates[allVisitDates.length - 1];
+      const lastDate = new Date(`${lastDateStr}T12:00:00`);
+      const daysSinceVisit = Math.floor((today.getTime() - lastDate.getTime()) / 86400000);
+      if (daysSinceVisit >= 8) {
+        score += 12;
+        reasons.push(`Tartufaia riposata da ${daysSinceVisit} giorni`);
+      } else if (daysSinceVisit >= 4) {
+        score += 7;
+        reasons.push(`Visitata ${daysSinceVisit} giorni fa (riposo parziale)`);
+      } else {
+        score += 2;
+        reasons.push(`Visitata di recente (${daysSinceVisit} giorni fa)`);
+      }
+    } else {
+      score += 10;
+      reasons.push('Zona mai battuta di recente (ottimo riposo)');
+    }
+
+    // D. Fase lunare (0 - 6 pt)
+    const moon = calculateMoonBonus(today);
+    score += moon.bonus;
+
+    const finalScore = Math.max(0, Math.min(100, Math.round(score)));
+    const level = finalScore >= 65 ? 'alta' : finalScore >= 40 ? 'media' : 'bassa';
+    const emoji = finalScore >= 65 ? '🟢' : finalScore >= 40 ? '🟡' : '⚫';
+    const color = finalScore >= 65 ? '#22c55e' : finalScore >= 40 ? '#f59e0b' : '#9ca3af';
+
+    return {
+      score: finalScore,
+      level,
+      emoji,
+      color,
+      reasons,
+      regionName,
+      speciesObj,
+      weatherData
+    };
+  }
+
+  async function enhanceDoveAndareOggiView() {
+    const activeView = document.getElementById('active-module-view');
+    if (!activeView || activeView.dataset.activeModule !== 'dove_andare') return;
+
+    const bodyContent = activeView.querySelector('.module-body-content');
+    if (!bodyContent || bodyContent.dataset.enhancedDove === 'true') return;
+    bodyContent.dataset.enhancedDove = 'true';
+
+    const currentToken = ++doveRenderToken;
+
+    const pois = readJSON('poi_list', []);
+    const harvestHistory = readJSON('storico_raccolta_giornaliera', []);
+    const feedbackHistory = readJSON('truffle_forecast_feedback', []);
+    const calendari = readJSON('calendari_tartufi_custom', {});
+    const gpsSaved = readJSON('gps_last_known_position', null);
+    const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
+
+    const gpsTextEl = document.getElementById('gps-status-text');
+    let fallbackRegion = 'Campania';
+    if (gpsTextEl && gpsTextEl.innerHTML) {
+      const m = gpsTextEl.innerHTML.match(/<b>(.*?)<\/b>/);
+      if (m && m[1]) fallbackRegion = m[1];
+    }
+
+    const trufflePois = pois
+      .map((poi, originalIndex) => ({ poi, originalIndex }))
+      .filter(({ poi }) => poi && (!poi.type || (poi.type !== 'auto' && poi.type !== 'sos')));
+
+    if (trufflePois.length === 0) return;
+
+    bodyContent.innerHTML = `
+      <h2>🗺️ Dove Andare Oggi</h2>
+      <p>Analisi intelligente su calendario regionale specifico di ogni punto, storico raccolte, riposo della tartufaia e meteo locale degli ultimi 15 giorni.</p>
+      <div class="module-card" style="background: rgba(29,40,30,0.96); border-left: 4px solid #e6b83a;">
+        <p style="margin:0; color:#f3f6f3; font-weight:bold;">⏳ Analisi meteo e calendari regionali per le tue ${trufflePois.length} tartufaie...</p>
+      </div>
+    `;
+
+    const today = new Date();
+    const evaluatedList = await Promise.all(
+      trufflePois.map(async ({ poi, originalIndex }) => {
+        const regionName = detectRegionForPoi(poi, fallbackRegion);
+        const regionCalendar = calendari[regionName] || null;
+        const speciesObj = detectSpeciesFromPoi(poi, harvestHistory);
+        const weatherData = await fetchPoiWeatherSummary(poi.lat, poi.lng).catch(() => null);
+        const evalResult = evaluatePoiScore100(
+          poi,
+          regionName,
+          regionCalendar,
+          speciesObj,
+          harvestHistory,
+          feedbackHistory,
+          weatherData,
+          today
+        );
+
+        let distanceMeters = null;
+        if (gpsSaved && Number.isFinite(Number(gpsSaved.lat)) && Number.isFinite(Number(gpsSaved.lng))) {
+          distanceMeters = haversineMeters(Number(gpsSaved.lat), Number(gpsSaved.lng), Number(poi.lat), Number(poi.lng));
+        }
+
+        const corePlace = extractPlaceCoreName(poi.note || '');
+        const customAlt = Number.isFinite(Number(poi.altitude))
+          ? Number(poi.altitude)
+          : (Number.isFinite(Number(luoghiAltMap[corePlace])) ? Number(luoghiAltMap[corePlace]) : null);
+
+        return {
+          poi,
+          originalIndex,
+          evalResult,
+          distanceMeters,
+          customAlt
+        };
+      })
+    );
+
+    if (currentToken !== doveRenderToken) return;
+
+    evaluatedList.sort((a, b) => b.evalResult.score - a.evalResult.score);
+
+    const legendCard = `
+      <div class="module-card" style="margin-bottom:14px;">
+        <h3 style="font-size:0.9rem; margin:0 0 6px 0;">📊 Come si calcola l'indice (0–100)</h3>
+        <p style="font-size:0.8rem; color:#cbd5cb; line-height:1.5; margin:0;">
+          🟢 <strong>Alta (≥65):</strong> specie aperta nella regione del punto + piogge/suolo favorevoli + buon riposo<br>
+          🟡 <strong>Media (40–64):</strong> condizioni discrete o dati parziali<br>
+          ⚫ <strong>Bassa (&lt;40):</strong> fuori periodo regionale, terreno asciutto o battuta di recente
+        </p>
+      </div>
+    `;
+
+    const cardsHtml = evaluatedList.map(({ poi, originalIndex, evalResult, distanceMeters, customAlt }) => {
+      const marker = poi.marker || '📍';
+      const distText = distanceMeters !== null
+        ? (distanceMeters < 1000 ? `${Math.round(distanceMeters)} m da te` : `${(distanceMeters / 1000).toFixed(1)} km da te`)
+        : '';
+      const altText = customAlt !== null ? ` · ⛰️ ${Math.round(customAlt)} m` : '';
+      const speciesBadge = evalResult.speciesObj
+        ? `<p style="font-size:0.8rem; color:#e6b83a; margin:4px 0;">🍄 ${evalResult.speciesObj.shortName} · <strong>${evalResult.regionName}</strong></p>`
+        : `<p style="font-size:0.8rem; color:#9cb39e; margin:4px 0;">📍 Regione punto: <strong>${evalResult.regionName}</strong></p>`;
+
+      const meteoPills = evalResult.weatherData
+        ? `
+          <div class="st-dove-meteo-pills">
+            <span class="st-dove-pill">🌧️ 15gg: ${evalResult.weatherData.rain15} mm</span>
+            ${evalResult.weatherData.avgSoil !== null ? `<span class="st-dove-pill">🪱 Suolo: ${evalResult.weatherData.avgSoil}</span>` : ''}
+            ${evalResult.weatherData.avgTemp7 !== null ? `<span class="st-dove-pill">🌡️ 7gg: ${evalResult.weatherData.avgTemp7}°C</span>` : ''}
+          </div>`
+        : '';
+
+      const reasonsHtml = evalResult.reasons
+        .slice(0, 3)
+        .map((r) => `<li>${r}</li>`)
+        .join('');
+
+      return `
+        <div class="module-card card-gap" style="border-left:4px solid ${evalResult.color}; margin-bottom:12px;">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:1.25rem;">${evalResult.emoji}</span>
+              <strong style="color:#f3f6f3; font-size:0.95rem;">${marker} ${poi.note || 'Tartufaia'}</strong>
+            </div>
+            <span style="font-weight:700; color:${evalResult.color}; font-size:0.92rem; white-space:nowrap;">
+              ${evalResult.score}/100 · ${evalResult.level}
+            </span>
+          </div>
+          <p style="font-size:0.76rem; color:#9cb39e; margin:4px 0;">
+            Lat: ${Number(poi.lat).toFixed(4)}, Lng: ${Number(poi.lng).toFixed(4)}${distText ? ` · ${distText}` : ''}${altText}
+          </p>
+          ${speciesBadge}
+          ${meteoPills}
+          <ul style="font-size:0.8rem; color:#cbd5cb; margin:6px 0 10px 18px; padding:0; line-height:1.55;">
+            ${reasonsHtml}
+          </ul>
+          <div class="btn-row">
+            <button class="overlay-btn btn-success" data-action="navigateToPoi" data-action-args="[${originalIndex}]">🧭 Vai</button>
+            <button class="overlay-btn btn-info" data-action="sharePoi" data-action-args="[${originalIndex}]">📤 Condividi</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    bodyContent.innerHTML = `
+      <h2>🗺️ Dove Andare Oggi</h2>
+      <p>Le tue tartufaie ordinate per probabilità reale (calendario della regione di ogni punto, storico raccolte e meteo locale).</p>
+      ${legendCard}
+      ${cardsHtml}
+    `;
+  }
+
+  function extractSpeciesScientificPrefix(speciesLabel) {
+    const clean = String(speciesLabel || '').split('(')[0].trim().toLowerCase();
+    const parts = clean.split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0]} ${parts[1]}`;
+    }
+    return clean;
+  }
+
+  function suggestProfileIdByAltitude(alt) {
+    if (!Number.isFinite(alt)) return null;
+    if (alt < 200) return 'umido';
+    if (alt < 500) return 'equilibrato';
+    if (alt < 900) return 'fresco';
+    return 'ventilato';
+  }
+
+  function getSavedAltitudeForLocation(locationId, locationLabel) {
+    const customMap = readJSON(FORECAST_CUSTOM_ALT_KEY, {});
+    if (locationId && Number.isFinite(Number(customMap[locationId]))) {
+      return Number(customMap[locationId]);
+    }
+
+    const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
+    const cleanLabel = normalizeText(locationLabel);
+    if (cleanLabel) {
+      for (const [luogo, alt] of Object.entries(luoghiAltMap)) {
+        if (Number.isFinite(Number(alt)) && cleanLabel.includes(normalizeText(luogo))) {
+          return Number(alt);
+        }
+      }
+    }
+
+    if (locationId && locationId.startsWith('poi_')) {
+      const idx = parseInt(locationId.split('_')[1], 10);
+      const pois = readJSON('poi_list', []);
+      if (pois[idx] && Number.isFinite(Number(pois[idx].altitude))) {
+        return Number(pois[idx].altitude);
+      }
+    }
+
+    return null;
+  }
+
+  function saveAltitudeForLocation(locationId, locationLabel, altitudeVal) {
+    const num = parseFloat(altitudeVal);
+    if (!Number.isFinite(num) || num < -50 || num > 4800) return false;
+    const rounded = Math.round(num);
+
+    if (locationId) {
+      const customMap = readJSON(FORECAST_CUSTOM_ALT_KEY, {});
+      customMap[locationId] = rounded;
+      writeJSON(FORECAST_CUSTOM_ALT_KEY, customMap);
+    }
+
+    if (locationId && locationId.startsWith('poi_')) {
+      const idx = parseInt(locationId.split('_')[1], 10);
+      const pois = readJSON('poi_list', []);
+      if (pois[idx]) {
+        pois[idx].altitude = rounded;
+        writeJSON('poi_list', pois);
+      }
+    }
+
+    const cleanName = extractPlaceCoreName(String(locationLabel || '').replace(/^[^A-Za-zÀ-ÖØ-öø-ÿ0-9]+/u, '').trim());
+    if (cleanName && !cleanName.toLowerCase().includes('posizione attuale gps')) {
+      const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
+      luoghiAltMap[cleanName] = rounded;
+      writeJSON(ALTITUDE_MAP_KEY, luoghiAltMap);
+    }
+
+    return true;
+  }
+
+  function enhanceTruffleForecastAltitudeUI() {
+    const activeView = document.getElementById('active-module-view');
+    if (!activeView || activeView.dataset.activeModule !== 'previsione_tartufi') return;
+
+    const locationSelect = document.getElementById('truffle-forecast-location');
+    const areaSelect = document.getElementById('truffle-forecast-area');
+    const hintEl = document.getElementById('truffle-forecast-area-hint');
+    if (!locationSelect || !areaSelect || !hintEl) return;
+
+    const selectedOpt = locationSelect.selectedOptions[0];
+    const locId = locationSelect.value || 'current_gps';
+    const locLabel = selectedOpt ? selectedOpt.textContent : '';
+
+    let altBox = document.getElementById('st-forecast-altitude-box');
+    if (!altBox) {
+      altBox = document.createElement('div');
+      altBox.id = 'st-forecast-altitude-box';
+      altBox.className = 'st-altitude-box';
+      altBox.innerHTML = `
+        <label for="st-forecast-altitude-input" style="font-size:0.78rem; color:#e6b83a; font-weight:700; display:block;">
+          ⛰️ Quota reale area di ricerca (m s.l.m.):
+        </label>
+        <div class="st-altitude-row">
+          <input type="number" id="st-forecast-altitude-input" class="mod-input" min="0" max="4000" step="1" placeholder="Es. 650">
+          <button type="button" id="st-forecast-altitude-apply" class="st-altitude-save-btn">Applica quota</button>
+        </div>
+        <p style="margin:6px 0 0 0; font-size:0.74rem; color:#9cb39e;">
+          Se compili da casa, inserisci l'altitudine reale del bosco: verrà memorizzata per questa zona.
+        </p>
+      `;
+      hintEl.parentNode.insertBefore(altBox, hintEl);
+
+      const applyBtn = document.getElementById('st-forecast-altitude-apply');
+      const inputEl = document.getElementById('st-forecast-altitude-input');
+
+      const applyManualAltitude = () => {
+        const currentLocId = locationSelect.value || 'current_gps';
+        const currentLocLabel = locationSelect.selectedOptions[0]?.textContent || '';
+        const val = parseFloat(inputEl.value);
+        if (!Number.isFinite(val)) return;
+
+        saveAltitudeForLocation(currentLocId, currentLocLabel, val);
+        const suggestedProfile = suggestProfileIdByAltitude(val);
+        if (suggestedProfile && areaSelect.value !== suggestedProfile) {
+          areaSelect.value = suggestedProfile;
+          localStorage.setItem(`truffle_area_manual_${currentLocId}`, 'true');
+        }
+        areaSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      applyBtn.addEventListener('click', applyManualAltitude);
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyManualAltitude();
+        }
+      });
+    }
+
+    const inputEl = document.getElementById('st-forecast-altitude-input');
+    const savedAlt = getSavedAltitudeForLocation(locId, locLabel);
+
+    if (inputEl && document.activeElement !== inputEl && inputEl.dataset.boundLoc !== locId) {
+      inputEl.dataset.boundLoc = locId;
+      if (Number.isFinite(savedAlt)) {
+        inputEl.value = String(Math.round(savedAlt));
+      } else {
+        const matchGps = (hintEl.textContent || '').match(/(\d+)\s*m\s*s\.l\.m\./i);
+        inputEl.value = matchGps ? matchGps[1] : '';
+      }
+    }
+
+    if (Number.isFinite(savedAlt) && hintEl.dataset.customAltApplied !== `${locId}:${savedAlt}`) {
+      hintEl.dataset.customAltApplied = `${locId}:${savedAlt}`;
+      const profileLabel = areaSelect.selectedOptions[0]?.textContent || '';
+      hintEl.innerHTML = `⛰️ Quota area impostata: <strong>${Math.round(savedAlt)} m s.l.m.</strong> → profilo: <strong>${profileLabel}</strong>`;
+      hintEl.style.display = 'block';
+    }
+  }
+
+  function syncForecastCardsWithHarvestHistory() {
+    const activeView = document.getElementById('active-module-view');
+    if (!activeView || activeView.dataset.activeModule !== 'previsione_tartufi') return;
+
+    const resultsEl = document.getElementById('truffle-forecast-results');
+    const speciesSelect = document.getElementById('truffle-forecast-species');
+    const locationSelect = document.getElementById('truffle-forecast-location');
+    if (!resultsEl || !speciesSelect || !locationSelect) return;
+
+    const cards = resultsEl.querySelectorAll('.module-card');
+    if (!cards.length) return;
+
+    const harvestHistory = readJSON('storico_raccolta_giornaliera', []);
+    const selectedSpeciesText = speciesSelect.selectedOptions[0]?.textContent || '';
+    const speciesPrefix = extractSpeciesScientificPrefix(selectedSpeciesText);
+
+    cards.forEach((card) => {
+      if (card.dataset.harvestSynced === 'true') return;
+      const heading = card.querySelector('h4');
+      if (!heading) return;
+
+      const dateMatch = (heading.textContent || '').match(/(\d{4}-\d{2}-\d{2})/);
+      if (!dateMatch) return;
+      const cardDate = dateMatch[1];
+
+      const matchingHarvests = harvestHistory.filter((item) => {
+        if (!item || item.data !== cardDate) return false;
+        if (!speciesPrefix) return true;
+        const itemSpeciesPrefix = extractSpeciesScientificPrefix(item.specie || '');
+        return itemSpeciesPrefix === speciesPrefix;
+      });
+
+      const allHarvestsSameDate = harvestHistory.filter((item) => item && item.data === cardDate);
+      const relevantList = matchingHarvests.length > 0 ? matchingHarvests : allHarvestsSameDate;
+
+      if (relevantList.length > 0) {
+        const totalGrams = relevantList.reduce((sum, item) => sum + (parseFloat(item.peso) || 0), 0);
+        const places = [...new Set(relevantList.map((i) => i.luogo).filter(Boolean))];
+        const isOver500 = totalGrams >= 500;
+        const isZero = totalGrams <= 0;
+
+        let badge = card.querySelector('.st-auto-harvest-badge');
+        if (!badge) {
+          badge = document.createElement('div');
+          badge.className = 'st-auto-harvest-badge';
+          card.appendChild(badge);
+        }
+
+        const placeText = places.length ? ` · ${places.join(', ')}` : '';
+        badge.innerHTML = `
+          <span>📒 Dal Registro Ritrovamenti: <strong>${Math.round(totalGrams)} g</strong>${placeText}</span>
+          <span>${isZero ? '0g' : isOver500 ? '≥ 500g' : '< 500g'}</span>
+        `;
+
+        const actionBtns = Array.from(card.querySelectorAll('button[data-action="saveTruffleForecastFeedback"]'));
+        actionBtns.forEach((btn) => {
+          const btnText = (btn.textContent || '').toLowerCase();
+          const matchesZero = isZero && btnText.includes('nessun');
+          const matchesUnder500 = !isZero && !isOver500 && btnText.includes('< 500');
+          const matchesOver500 = !isZero && isOver500 && (btnText.includes('500') && !btnText.includes('<'));
+          if (matchesZero || matchesUnder500 || matchesOver500) {
+            btn.classList.add('st-feedback-btn-active');
+          }
+        });
+      }
+
+      card.dataset.harvestSynced = 'true';
+    });
+  }
+
+  function enhanceRegistroGiornalieroAltitudeUI() {
+    const activeView = document.getElementById('active-module-view');
+    if (!activeView || activeView.dataset.activeModule !== 'registro_giornaliero') return;
+
+    const luogoSelect = document.getElementById('reg-luogo');
+    const noteInput = document.getElementById('reg-note');
+    if (!luogoSelect || !noteInput) return;
+
+    if (!document.getElementById('st-reg-altitude-wrapper')) {
+      const wrapper = document.createElement('div');
+      wrapper.id = 'st-reg-altitude-wrapper';
+      wrapper.style.marginTop = '8px';
+      wrapper.innerHTML = `
+        <label for="st-reg-altitude">⛰️ Quota reale del ritrovamento (m s.l.m.):</label>
+        <input type="number" id="st-reg-altitude" class="mod-input" min="0" max="4000" step="1" placeholder="Es. 650 (inserisci l'altitudine del bosco)">
+      `;
+      noteInput.parentNode.insertBefore(wrapper, noteInput);
+
+      const altInput = document.getElementById('st-reg-altitude');
+      const syncAltitudeFromSelectedLuogo = () => {
+        const selectedLuogo = (luogoSelect.value || '').trim();
+        if (!selectedLuogo || selectedLuogo === '__altro__') return;
+        const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
+        if (Number.isFinite(Number(luoghiAltMap[selectedLuogo]))) {
+          altInput.value = String(Math.round(Number(luoghiAltMap[selectedLuogo])));
+          return;
+        }
+        const pois = readJSON('poi_list', []);
+        const matchingPoi = pois.find((p) => normalizeText(p.note).includes(normalizeText(selectedLuogo)));
+        if (matchingPoi && Number.isFinite(Number(matchingPoi.altitude))) {
+          altInput.value = String(Math.round(Number(matchingPoi.altitude)));
+        }
+      };
+
+      luogoSelect.addEventListener('change', () => setTimeout(syncAltitudeFromSelectedLuogo, 60));
+
+      const saveBtn = activeView.querySelector('button[data-action="saveRaccoltaGiornaliera"]');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+          const selectedLuogo = (luogoSelect.value || '').trim();
+          const altVal = parseFloat(altInput.value);
+          if (selectedLuogo && selectedLuogo !== '__altro__' && Number.isFinite(altVal)) {
+            const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
+            luoghiAltMap[selectedLuogo] = Math.round(altVal);
+            writeJSON(ALTITUDE_MAP_KEY, luoghiAltMap);
+
+            const pois = readJSON('poi_list', []);
+            let poiUpdated = false;
+            pois.forEach((p) => {
+              if (normalizeText(p.note).includes(normalizeText(selectedLuogo))) {
+                p.altitude = Math.round(altVal);
+                poiUpdated = true;
+              }
+            });
+            if (poiUpdated) writeJSON('poi_list', pois);
+          }
+          if (Number.isFinite(altVal)) {
+            const noteVal = (noteInput.value || '').trim();
+            if (!noteVal.includes('m s.l.m.')) {
+              noteInput.value = noteVal
+                ? `${noteVal} (${Math.round(altVal)} m s.l.m.)`
+                : `Quota ${Math.round(altVal)} m s.l.m.`;
+            }
+          }
+        }, true);
+      }
+    }
+  }
+
+  function runAll() {
+    injectStyle();
+    enhanceTruffleForecastAltitudeUI();
+    syncForecastCardsWithHarvestHistory();
+    enhanceRegistroGiornalieroAltitudeUI();
+    enhanceDoveAndareOggiView();
+  }
+
+  function init() {
+    runAll();
+    document.addEventListener('change', () => setTimeout(runAll, 60), true);
+    document.addEventListener('click', () => setTimeout(runAll, 120), true);
+
+    const observer = new MutationObserver(() => {
+      runAll();
+    });
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
