@@ -26,6 +26,7 @@ const LOCAL_ASSETS = [
   './js/reset-and-backup-notes.js',
   './js/backup-fix-android.js',
   './js/saved-calendars-list.js',
+  './js/forecast-harvest-sync.js',
   './js/app.js',
   './js/storage-sync.js',
   './js/fiscal-utils.js',
