@@ -28,6 +28,7 @@ const LOCAL_ASSETS = [
   './js/saved-calendars-list.js',
   './js/forecast-harvest-sync.js',
   './js/dove-andare-harvest-bridge.js',
+  './js/forecast-truffle-poi-filter.js',
   './js/app.js',
   './js/storage-sync.js',
   './js/fiscal-utils.js',
