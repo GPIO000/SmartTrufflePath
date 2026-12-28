@@ -29,6 +29,7 @@ const LOCAL_ASSETS = [
   './js/province-code-guard.js',
   './js/forecast-harvest-sync.js',
   './js/dove-andare-harvest-bridge.js',
+  './js/dove-andare-interregional-altitude.js',
   './js/forecast-truffle-poi-filter.js',
   './js/poi-altitude-manager.js',
   './js/app.js',
