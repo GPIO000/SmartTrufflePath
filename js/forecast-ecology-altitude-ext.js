@@ -161,9 +161,11 @@
 
   function evaluateSpeciesThermalBalance(sp, tempVal) {
     if (!sp || !Number.isFinite(tempVal)) return { delta: 0, text: '' };
-    const [optMin, optMax] = sp.tempOpt;
-    const [tolMin, tolMax] = sp.tempTol;
-
+    const optMin = sp.tempOptMin;
+    const optMax = sp.tempOptMax;
+    const tolMin = sp.tempTolMin;
+    const tolMax = sp.tempTolMax;
+    
     if (tempVal >= optMin && tempVal <= optMax) {
       return {
         delta: 6,
