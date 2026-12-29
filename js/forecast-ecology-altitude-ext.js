@@ -1,5 +1,5 @@
 /**
- * SmartTrufflePath - Estensione Ecologica, Altimetrica (± 500 m) e Idrica Specie-Specifica
+ * SmartTrufflePath - Estensione Ecologica, Altimetrica (± 500 m), Idrica e Termica Specie-Specifica
  * per "Previsione Uscita Tartufi"
  */
 (function () {
@@ -11,15 +11,15 @@
   const NATIVE_SELECT_ID = 'truffle-forecast-location';
 
   const SPECIES_ECOLOGY = [
-    { id: 0, short: 'Bianco Pregiato', maxAlt: 850, water: 'igrofilo', rainMin: 35, rainMax: 95, soilOpt: [0.22, 0.38], soilMax: 0.43, keys: ['magnatum', 'bianco pregiato', 'tartufo bianco'] },
-    { id: 1, short: 'Nero Pregiato', maxAlt: 1250, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.32, keys: ['melanosporum', 'nero pregiato', 'norcia'] },
-    { id: 2, short: 'Nero Liscio', maxAlt: 1000, water: 'igrofilo', rainMin: 35, rainMax: 90, soilOpt: [0.22, 0.39], soilMax: 0.44, keys: ['macrosporum', 'nero liscio'] },
-    { id: 3, short: 'Nero Brumale', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, keys: ['brumale', 'invernale', 'moscatuto'] },
-    { id: 4, short: 'Brumale Moscato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, keys: ['moschatum', 'moscato'] },
-    { id: 5, short: 'Scorzone Estivo', maxAlt: 1500, water: 'xerotollerante', rainMin: 20, rainMax: 70, soilOpt: [0.11, 0.25], soilMax: 0.32, keys: ['aestivum', 'scorzone estivo', 'scorzone'] },
-    { id: 6, short: 'Uncinato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 80, soilOpt: [0.18, 0.33], soilMax: 0.39, keys: ['uncinatum', 'uncinato'] },
-    { id: 7, short: 'Bianchetto / Marzuolo', maxAlt: 1200, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.34, keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo'] },
-    { id: 8, short: 'Nero Ordinario', maxAlt: 1300, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.19, 0.37], soilMax: 0.43, keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'] }
+    { id: 0, short: 'Bianco Pregiato', maxAlt: 850, water: 'igrofilo', rainMin: 35, rainMax: 95, soilOpt: [0.22, 0.38], soilMax: 0.43, tempOpt:, tempTol:, keys: ['magnatum', 'bianco pregiato', 'tartufo bianco'] },
+    { id: 1, short: 'Nero Pregiato', maxAlt: 1250, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.32, tempOpt:, tempTol:, keys: ['melanosporum', 'nero pregiato', 'norcia'] },
+    { id: 2, short: 'Nero Liscio', maxAlt: 1000, water: 'igrofilo', rainMin: 35, rainMax: 90, soilOpt: [0.22, 0.39], soilMax: 0.44, tempOpt:, tempTol:, keys: ['macrosporum', 'nero liscio'] },
+    { id: 3, short: 'Nero Brumale', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOpt:, tempTol: [-1, 17], keys: ['brumale', 'invernale', 'moscatuto'] },
+    { id: 4, short: 'Brumale Moscato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOpt:, tempTol: [-1, 17], keys: ['moschatum', 'moscato'] },
+    { id: 5, short: 'Scorzone Estivo', maxAlt: 1500, water: 'xerotollerante', rainMin: 20, rainMax: 70, soilOpt: [0.11, 0.25], soilMax: 0.32, tempOpt:, tempTol:, keys: ['aestivum', 'scorzone estivo', 'scorzone'] },
+    { id: 6, short: 'Uncinato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 80, soilOpt: [0.18, 0.33], soilMax: 0.39, tempOpt:, tempTol:, keys: ['uncinatum', 'uncinato'] },
+    { id: 7, short: 'Bianchetto / Marzuolo', maxAlt: 1200, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.34, tempOpt:, tempTol:, keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo'] },
+    { id: 8, short: 'Nero Ordinario', maxAlt: 1300, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.19, 0.37], soilMax: 0.43, tempOpt:, tempTol:, keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'] }
   ];
 
   const ADJACENT_PROVS = {
@@ -159,7 +159,41 @@
     return { delta: 5, text: `Equilibrio idrico mesofilo ottimale (${soilVal}) per ${sp.short}` };
   }
 
-  function evaluateEcoAdjustment(speciesObj, locCtx, rawHarvests, luoghiAltMap, soilVal, rain15Val) {
+  function evaluateSpeciesThermalBalance(sp, tempVal) {
+    if (!sp || !Number.isFinite(tempVal)) return { delta: 0, text: '' };
+    const [optMin, optMax] = sp.tempOpt;
+    const [tolMin, tolMax] = sp.tempTol;
+
+    if (tempVal >= optMin && tempVal <= optMax) {
+      return {
+        delta: 6,
+        text: `Temperatura ottimale (${tempVal.toFixed(1)}°C) per la maturazione di ${sp.short} (${optMin}–${optMax}°C)`
+      };
+    }
+    if (tempVal >= tolMin && tempVal < optMin) {
+      return {
+        delta: 2,
+        text: `Temperatura fresca tollerata (${tempVal.toFixed(1)}°C): preferire ore centrali e versanti esposti per ${sp.short}`
+      };
+    }
+    if (tempVal > optMax && tempVal <= tolMax) {
+      return {
+        delta: 1,
+        text: `Temperatura mite/alta (${tempVal.toFixed(1)}°C): preferire fondovalle o boschi ombrosi per ${sp.short}`
+      };
+    }
+    if (tempVal < tolMin) {
+      return {
+        delta: -7,
+        text: `Rischio freddo/gelo (${tempVal.toFixed(1)}°C < ${tolMin}°C): emissione profumo rallentata per ${sp.short}`
+      };
+    }
+    return {
+      delta: -6,
+      text: `Caldo eccessivo (${tempVal.toFixed(1)}°C > ${tolMax}°C) per ${sp.short}`
+    };
+  }
+  function evaluateEcoAdjustment(speciesObj, locCtx, rawHarvests, luoghiAltMap, soilVal, rain15Val, tempVal) {
     const reasons = [];
     let deltaScore = 0;
 
@@ -174,6 +208,9 @@
 
     const hydric = evaluateSpeciesHydricBalance(speciesObj, soilVal, rain15Val);
     deltaScore += hydric.delta;
+
+    const thermal = evaluateSpeciesThermalBalance(speciesObj, tempVal);
+    deltaScore += thermal.delta;
 
     const sameSp = rawHarvests
       .filter((h) => h && (parseFloat(h.peso) || 0) > 0)
@@ -210,27 +247,27 @@
       }
     }
 
-    return { deltaScore, reasons, hydricText: hydric.text };
+    return { deltaScore, reasons, hydricText: hydric.text, thermalText: thermal.text };
   }
 
-  function applyHydricText(ulEl, hydricText) {
-    if (!ulEl || !hydricText) return;
+  function applyLineReplacement(ulEl, regex, newText, attrName) {
+    if (!ulEl || !newText) return;
     let replaced = false;
     Array.from(ulEl.querySelectorAll('li')).forEach((li) => {
-      if (/asciutt|secc|suolo\s+umid|umidit[aà]\s+del\s+suolo/i.test(li.textContent || '')) {
-        li.textContent = hydricText;
-        li.dataset.stHydricLine = '1';
+      if (regex.test(li.textContent || '')) {
+        li.textContent = newText;
+        li.dataset[attrName] = '1';
         replaced = true;
       }
     });
     if (!replaced) {
-      const existing = ulEl.querySelector('li[data-st-hydric-line="1"]');
+      const existing = ulEl.querySelector(`li[data-${attrName.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}="1"]`);
       if (existing) {
-        existing.textContent = hydricText;
+        existing.textContent = newText;
       } else {
         const li = document.createElement('li');
-        li.dataset.stHydricLine = '1';
-        li.textContent = hydricText;
+        li.dataset[attrName] = '1';
+        li.textContent = newText;
         ulEl.insertBefore(li, ulEl.firstChild);
       }
     }
@@ -280,6 +317,7 @@
         const pills = Array.from(card.querySelectorAll('.wm-extra-pill'));
         const soilM = (pills.find((el) => (el.textContent || '').includes('suolo'))?.textContent || '').match(/suolo\s+([0-9.]+)/i);
         const rainM = (pills.find((el) => (el.textContent || '').includes('15gg'))?.textContent || '').match(/15gg\s+([0-9.]+)/i);
+        const tempM = (pills.find((el) => (el.textContent || '').includes('°'))?.textContent || '').match(/(-?[0-9.]+)\s*°/);
 
         const adj = evaluateEcoAdjustment(
           speciesObj,
@@ -287,7 +325,8 @@
           rawHarvests,
           luoghiAltMap,
           soilM ? parseFloat(soilM[1]) : NaN,
-          rainM ? parseFloat(rainM[1]) : NaN
+          rainM ? parseFloat(rainM[1]) : NaN,
+          tempM ? parseFloat(tempM[1]) : NaN
         );
 
         const newScore = Math.max(5, Math.min(98, origScore + adj.deltaScore));
@@ -298,7 +337,8 @@
         scoreP.innerHTML = `Indice <strong>${newScore}/100</strong> · probabilità <strong>${level}</strong>`;
 
         const ulEl = card.querySelector('ul');
-        applyHydricText(ulEl, adj.hydricText);
+        applyLineReplacement(ulEl, /asciutt|secc|suolo\s+umid|umidit[aà]\s+del\s+suolo/i, adj.hydricText, 'stHydricLine');
+        applyLineReplacement(ulEl, /temperatura/i, adj.thermalText, 'stThermalLine');
         if (ulEl) {
           Array.from(ulEl.querySelectorAll('li[data-st-eco-reason="1"]')).forEach((el) => el.remove());
           adj.reasons.forEach((txt) => {
