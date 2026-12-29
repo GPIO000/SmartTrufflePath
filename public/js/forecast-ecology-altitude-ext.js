@@ -161,9 +161,11 @@
 
   function evaluateSpeciesThermalBalance(sp, tempVal) {
     if (!sp || !Number.isFinite(tempVal)) return { delta: 0, text: '' };
-    const [optMin, optMax] = sp.tempOpt;
-    const [tolMin, tolMax] = sp.tempTol;
-
+    const optMin = sp.tempOptMin;
+    const optMax = sp.tempOptMax;
+    const tolMin = sp.tempTolMin;
+    const tolMax = sp.tempTolMax;
+    
     if (tempVal >= optMin && tempVal <= optMax) {
       return {
         delta: 6,
@@ -273,21 +275,21 @@
     }
   }
 
-  function enhanceForecastCards() {
+    function enhanceForecastCards() {
     if (isRunning) return;
-    const activeView = document.getElementById('active-module-view');
-    if (!activeView || activeView.dataset.activeModule !== 'previsione_tartufi') return;
     const resultsEl = document.getElementById('truffle-forecast-results');
-    const speciesSelect = document.getElementById('truffle-forecast-species');
-    if (!resultsEl || !speciesSelect) return;
+    if (!resultsEl || resultsEl.offsetParent === null) return;
 
     const cards = Array.from(resultsEl.querySelectorAll('.module-card'));
     if (!cards.length) return;
-    const speciesObj = detectSpecies(speciesSelect.value) || detectSpecies(speciesSelect.selectedOptions?.[0]?.textContent || '');
-    if (!speciesObj) return;
+
+    const speciesSelect = document.getElementById('truffle-forecast-species');
+    const rawSp = speciesSelect ? (speciesSelect.selectedOptions?.[0]?.textContent || speciesSelect.value) : '';
+    const speciesObj = detectSpecies(rawSp) || SPECIES_ECOLOGY[0];
 
     const locCtx = getActiveLocationContext();
-    const sig = `${speciesObj.id}|${locCtx.val}|${locCtx.altitude ?? 'na'}|${cards.length}`;
+    const firstCardSnippet = (cards[0]?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const sig = `${speciesObj.id}|${locCtx.val}|${locCtx.altitude ?? 'na'}|${cards.length}|${firstCardSnippet}`;
     if (resultsEl.dataset.stEcoSignature === sig) return;
 
     isRunning = true;
