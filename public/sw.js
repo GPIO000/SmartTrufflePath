@@ -31,6 +31,7 @@ const LOCAL_ASSETS = [
   './js/dove-andare-harvest-bridge.js',
   './js/dove-andare-interregional-altitude.js',
   './js/forecast-truffle-poi-filter.js',
+  './js/forecast-ecology-altitude-ext.js',
   './js/poi-altitude-manager.js',
   './js/app.js',
   './js/storage-sync.js',
