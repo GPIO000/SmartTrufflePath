@@ -1,7 +1,6 @@
 /**
- * SmartTrufflePath - Estensione Ecologica, Altimetrica (± 500 m) e Inter-Regionale per "Previsione Uscita Tartufi"
- * Si integra in coda a truffle-forecast.js, forecast-harvest-sync.js e forecast-truffle-poi-filter.js
- * senza alterare i moduli ES esistenti.
+ * SmartTrufflePath - Estensione Ecologica, Altimetrica (± 500 m) e Idrica Specie-Specifica
+ * per "Previsione Uscita Tartufi"
  */
 (function () {
   'use strict';
@@ -10,99 +9,17 @@
   const FORECAST_CUSTOM_ALT_KEY = 'smarttruffle_forecast_custom_altitudes';
   const PROXY_SELECT_ID = 'st-truffle-forecast-location-proxy';
   const NATIVE_SELECT_ID = 'truffle-forecast-location';
-  const EXT_STYLE_ID = 'st-forecast-ecology-ext-style';
 
   const SPECIES_ECOLOGY = [
-    {
-      id: 0,
-      name: 'Bianco Pregiato (T. magnatum)',
-      short: 'Bianco Pregiato',
-      maxAlt: 850,
-      waterProfile: 'igrofilo',
-      rainOpt: [35, 95],
-      soilOpt: [0.22, 0.38],
-      keys: ['magnatum', 'bianco pregiato', 'tartufo bianco']
-    },
-    {
-      id: 1,
-      name: 'Nero Pregiato (T. melanosporum)',
-      short: 'Nero Pregiato',
-      maxAlt: 1250,
-      waterProfile: 'drenante',
-      rainOpt: [25, 75],
-      soilOpt: [0.15, 0.29],
-      keys: ['melanosporum', 'nero pregiato', 'norcia']
-    },
-    {
-      id: 2,
-      name: 'Nero Liscio (T. macrosporum)',
-      short: 'Nero Liscio',
-      maxAlt: 1000,
-      waterProfile: 'igrofilo',
-      rainOpt: [35, 90],
-      soilOpt: [0.22, 0.37],
-      keys: ['macrosporum', 'nero liscio']
-    },
-    {
-      id: 3,
-      name: 'Nero Brumale (T. brumale)',
-      short: 'Nero Brumale',
-      maxAlt: 1600,
-      waterProfile: 'mesofilo',
-      rainOpt: [30, 85],
-      soilOpt: [0.18, 0.34],
-      keys: ['brumale', 'invernale', 'moscatuto']
-    },
-    {
-      id: 4,
-      name: 'Brumale Moscato (T. brumale moschatum)',
-      short: 'Brumale Moscato',
-      maxAlt: 1600,
-      waterProfile: 'mesofilo',
-      rainOpt: [30, 85],
-      soilOpt: [0.18, 0.34],
-      keys: ['moschatum', 'moscato']
-    },
-    {
-      id: 5,
-      name: 'Scorzone Estivo (T. aestivum)',
-      short: 'Scorzone Estivo',
-      maxAlt: 1500,
-      waterProfile: 'xerotollerante',
-      rainOpt: [20, 70],
-      soilOpt: [0.13, 0.27],
-      keys: ['aestivum', 'scorzone estivo', 'scorzone']
-    },
-    {
-      id: 6,
-      name: 'Uncinato (T. uncinatum)',
-      short: 'Uncinato',
-      maxAlt: 1600,
-      waterProfile: 'mesofilo',
-      rainOpt: [30, 80],
-      soilOpt: [0.18, 0.32],
-      keys: ['uncinatum', 'uncinato']
-    },
-    {
-      id: 7,
-      name: 'Bianchetto / Marzuolo (T. borchii)',
-      short: 'Bianchetto / Marzuolo',
-      maxAlt: 1200,
-      waterProfile: 'drenante',
-      rainOpt: [25, 75],
-      soilOpt: [0.15, 0.29],
-      keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo']
-    },
-    {
-      id: 8,
-      name: 'Nero Ordinario / Bagnolese (T. mesentericum)',
-      short: 'Nero Ordinario',
-      maxAlt: 1300,
-      waterProfile: 'mesofilo',
-      rainOpt: [30, 85],
-      soilOpt: [0.19, 0.35],
-      keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario']
-    }
+    { id: 0, short: 'Bianco Pregiato', maxAlt: 850, water: 'igrofilo', rainMin: 35, rainMax: 95, soilOpt: [0.22, 0.38], soilMax: 0.43, keys: ['magnatum', 'bianco pregiato', 'tartufo bianco'] },
+    { id: 1, short: 'Nero Pregiato', maxAlt: 1250, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.32, keys: ['melanosporum', 'nero pregiato', 'norcia'] },
+    { id: 2, short: 'Nero Liscio', maxAlt: 1000, water: 'igrofilo', rainMin: 35, rainMax: 90, soilOpt: [0.22, 0.39], soilMax: 0.44, keys: ['macrosporum', 'nero liscio'] },
+    { id: 3, short: 'Nero Brumale', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, keys: ['brumale', 'invernale', 'moscatuto'] },
+    { id: 4, short: 'Brumale Moscato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, keys: ['moschatum', 'moscato'] },
+    { id: 5, short: 'Scorzone Estivo', maxAlt: 1500, water: 'xerotollerante', rainMin: 20, rainMax: 70, soilOpt: [0.11, 0.25], soilMax: 0.32, keys: ['aestivum', 'scorzone estivo', 'scorzone'] },
+    { id: 6, short: 'Uncinato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 80, soilOpt: [0.18, 0.33], soilMax: 0.39, keys: ['uncinatum', 'uncinato'] },
+    { id: 7, short: 'Bianchetto / Marzuolo', maxAlt: 1200, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.34, keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo'] },
+    { id: 8, short: 'Nero Ordinario', maxAlt: 1300, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.19, 0.37], soilMax: 0.43, keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'] }
   ];
 
   const ADJACENT_PROVS = {
@@ -133,25 +50,6 @@
   let debounceTimer = null;
   let observer = null;
 
-  function injectStyle() {
-    if (document.getElementById(EXT_STYLE_ID)) return;
-    const style = document.createElement('style');
-    style.id = EXT_STYLE_ID;
-    style.textContent = `
-      .st-forecast-eco-pill {
-        display: inline-block;
-        margin-top: 6px;
-        padding: 3px 8px;
-        border-radius: 7px;
-        font-size: 0.75rem;
-        background: rgba(230, 184, 58, 0.13);
-        border: 1px solid rgba(230, 184, 58, 0.38);
-        color: #e6b83a;
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
   function readJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -168,10 +66,7 @@
   function detectSpecies(raw) {
     const s = String(raw || '').trim();
     if (!s) return null;
-    if (/^\d+$/.test(s)) {
-      const idx = parseInt(s, 10);
-      return SPECIES_ECOLOGY[idx] || null;
-    }
+    if (/^\d+$/.test(s)) return SPECIES_ECOLOGY[parseInt(s, 10)] || null;
     const low = s.toLowerCase();
     if (low.includes('mesentericum')) return SPECIES_ECOLOGY[8];
     if (low.includes('magnatum')) return SPECIES_ECOLOGY[0];
@@ -182,35 +77,24 @@
     if (low.includes('aestivum')) return SPECIES_ECOLOGY[5];
     if (low.includes('uncinatum')) return SPECIES_ECOLOGY[6];
     if (low.includes('borchii') || low.includes('albidum')) return SPECIES_ECOLOGY[7];
-
     const n = norm(s);
-    for (const sp of SPECIES_ECOLOGY) {
-      if (sp.keys.some((k) => n.includes(k))) return sp;
-    }
-    return null;
+    return SPECIES_ECOLOGY.find((sp) => sp.keys.some((k) => n.includes(k))) || null;
   }
 
   function extractProv(text) {
     const matches = String(text || '').match(/\(([A-Za-z]{2})\)/g);
-    if (!matches || !matches.length) return null;
-    return matches[matches.length - 1].replace(/[()]/g, '').toUpperCase();
+    return matches && matches.length ? matches[matches.length - 1].replace(/[()]/g, '').toUpperCase() : null;
   }
 
   function areProvsClose(p1, p2) {
     if (!p1 || !p2) return false;
     if (p1 === p2) return true;
-    const list1 = ADJACENT_PROVS[p1] || [];
-    const list2 = ADJACENT_PROVS[p2] || [];
-    return list1.includes(p2) || list2.includes(p1);
+    return (ADJACENT_PROVS[p1] || []).includes(p2) || (ADJACENT_PROVS[p2] || []).includes(p1);
   }
-
   function getActiveLocationContext() {
-    const proxySelect = document.getElementById(PROXY_SELECT_ID);
-    const nativeSelect = document.getElementById(NATIVE_SELECT_ID);
-    const activeSel = proxySelect || nativeSelect;
+    const activeSel = document.getElementById(PROXY_SELECT_ID) || document.getElementById(NATIVE_SELECT_ID);
     const val = activeSel ? activeSel.value : 'current_gps';
     const label = activeSel?.selectedOptions?.[0]?.textContent || '';
-
     const customAltMap = readJSON(FORECAST_CUSTOM_ALT_KEY, {});
     const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
     const pois = readJSON('poi_list', []);
@@ -223,9 +107,7 @@
       altitude = Math.round(Number(customAltMap[val]));
     } else if (val && val.startsWith('poi_')) {
       const idx = parseInt(val.split('_')[1], 10);
-      if (pois[idx] && Number.isFinite(Number(pois[idx].altitude))) {
-        altitude = Math.round(Number(pois[idx].altitude));
-      }
+      if (pois[idx] && Number.isFinite(Number(pois[idx].altitude))) altitude = Math.round(Number(pois[idx].altitude));
     }
 
     if (altitude === null && label) {
@@ -234,14 +116,11 @@
         altitude = parseInt(altMatch[1], 10);
       } else {
         const cleanPlace = label.split('·')[0].replace(/^[^A-Za-zÀ-ÖØ-öø-ÿ0-9]+/u, '').trim();
-        if (cleanPlace && Number.isFinite(Number(luoghiAltMap[cleanPlace]))) {
-          altitude = Math.round(Number(luoghiAltMap[cleanPlace]));
-        }
+        if (cleanPlace && Number.isFinite(Number(luoghiAltMap[cleanPlace]))) altitude = Math.round(Number(luoghiAltMap[cleanPlace]));
       }
     }
 
-    const provCode = extractProv(label);
-    return { val, label, altitude, provCode };
+    return { val, label, altitude, provCode: extractProv(label) };
   }
 
   function getHarvestAltitude(h, luoghiAltMap) {
@@ -249,208 +128,208 @@
     const noteMatch = String(h?.note || '').match(/(\d{2,4})\s*m\s*s\.l\.m\./i);
     if (noteMatch) return parseInt(noteMatch[1], 10);
     const place = String(h?.luogo || h?.zona || h?.localita || '').trim();
-    if (place && Number.isFinite(Number(luoghiAltMap[place]))) return Math.round(Number(luoghiAltMap[place]));
-    return null;
+    return place && Number.isFinite(Number(luoghiAltMap[place])) ? Math.round(Number(luoghiAltMap[place])) : null;
   }
 
-  function evaluateHistoricalEcoAdjustment(speciesObj, locCtx, rawHarvests, luoghiAltMap) {
+  function evaluateSpeciesHydricBalance(sp, soilVal, rain15Val) {
+    if (!sp || !Number.isFinite(soilVal)) return { delta: 0, text: '' };
+    const [minSoil, maxSoil] = sp.soilOpt;
+
+    if (sp.water === 'igrofilo') {
+      if (soilVal > sp.soilMax) return { delta: -8, text: `Rischio ristagno idrico (${soilVal}): anche ${sp.short} soffre asfissia oltre ${sp.soilMax}` };
+      if (soilVal < minSoil) {
+        const d = Number.isFinite(rain15Val) && rain15Val >= sp.rainMin ? -3 : -8;
+        return { delta: d, text: `Deficit idrico nel suolo (${soilVal}): ${sp.short} richiede terreno fresco (${minSoil}–${maxSoil})` };
+      }
+      return { delta: 6, text: `Riserva idrica del suolo ottimale (${soilVal}) per specie igrofila (${sp.short})` };
+    }
+
+    if (sp.water === 'xerotollerante' || sp.water === 'drenante') {
+      if (soilVal > sp.soilMax) {
+        return { delta: sp.id === 1 ? -12 : -9, text: `Eccesso idrico (${soilVal}): ${sp.short} richiede suoli calcarei ben drenati e teme i ristagni` };
+      }
+      if (soilVal >= minSoil && soilVal <= maxSoil) return { delta: 8, text: `Suolo ben drenato e aerato (${soilVal}), ideale per ${sp.short} (${minSoil}–${maxSoil})` };
+      if (soilVal < minSoil) return { delta: 2, text: `Suolo asciutto (${soilVal}): ben tollerato da ${sp.short}, non penalizzante` };
+      return { delta: -3, text: `Umidità del suolo leggermente elevata (${soilVal}) per ${sp.short}` };
+    }
+
+    if (soilVal > sp.soilMax) return { delta: -6, text: `Umidità eccessiva (${soilVal}): rischio ristagno anche per ${sp.short}` };
+    if (soilVal < minSoil) return { delta: -5, text: `Suolo troppo asciutto (${soilVal}) per l'equilibrio mesofilo di ${sp.short}` };
+    if (Number.isFinite(rain15Val) && rain15Val > sp.rainMax + 35) return { delta: -3, text: `Piogge abbondanti (${rain15Val} mm): verificare drenaggio per ${sp.short}` };
+    return { delta: 5, text: `Equilibrio idrico mesofilo ottimale (${soilVal}) per ${sp.short}` };
+  }
+
+  function evaluateEcoAdjustment(speciesObj, locCtx, rawHarvests, luoghiAltMap, soilVal, rain15Val) {
     const reasons = [];
     let deltaScore = 0;
 
     if (Number.isFinite(locCtx.altitude)) {
       if (locCtx.altitude > speciesObj.maxAlt) {
         deltaScore -= 24;
-        reasons.push(
-          `Quota area (${locCtx.altitude} m) oltre il limite ecologico di ${speciesObj.short} (max ${speciesObj.maxAlt} m)`
-        );
+        reasons.push(`Quota area (${locCtx.altitude} m) oltre il limite ecologico di ${speciesObj.short} (max ${speciesObj.maxAlt} m)`);
       } else {
-        reasons.push(
-          `Quota area (${locCtx.altitude} m) compatibile con ${speciesObj.short} (limite ${speciesObj.maxAlt} m)`
-        );
+        reasons.push(`Quota area (${locCtx.altitude} m) compatibile con ${speciesObj.short} (limite ${speciesObj.maxAlt} m)`);
       }
     }
 
-    const positiveSameSpecies = rawHarvests
+    const hydric = evaluateSpeciesHydricBalance(speciesObj, soilVal, rain15Val);
+    deltaScore += hydric.delta;
+
+    const sameSp = rawHarvests
       .filter((h) => h && (parseFloat(h.peso) || 0) > 0)
-      .map((h) => {
-        const sp = detectSpecies(h.specie || '');
-        const place = String(h.luogo || h.zona || h.localita || '').trim();
-        const prov = extractProv(place);
-        const alt = getHarvestAltitude(h, luoghiAltMap);
-        return { sp, place, prov, alt, grams: parseFloat(h.peso) || 0 };
-      })
+      .map((h) => ({
+        sp: detectSpecies(h.specie || ''),
+        place: String(h.luogo || h.zona || h.localita || '').trim(),
+        prov: extractProv(h.luogo || h.zona || h.localita || ''),
+        alt: getHarvestAltitude(h, luoghiAltMap)
+      }))
       .filter((h) => h.sp && h.sp.id === speciesObj.id);
 
-    if (positiveSameSpecies.length > 0 && (!Number.isFinite(locCtx.altitude) || locCtx.altitude <= speciesObj.maxAlt)) {
+    if (sameSp.length > 0 && (!Number.isFinite(locCtx.altitude) || locCtx.altitude <= speciesObj.maxAlt)) {
       let bestBonus = 0;
       let bestText = '';
-
-      positiveSameSpecies.forEach((h) => {
+      sameSp.forEach((h) => {
         let deltaAlt = null;
         if (Number.isFinite(locCtx.altitude) && Number.isFinite(h.alt)) {
           deltaAlt = Math.abs(locCtx.altitude - h.alt);
           if (deltaAlt > 500) return;
         }
-
-        const isLocalOrNeighbor = areProvsClose(locCtx.provCode, h.prov);
-        const isTightAlt = deltaAlt === null || deltaAlt <= 300;
-
-        let bonus = 4;
-        if (isLocalOrNeighbor && isTightAlt) {
-          bonus = 10;
-        } else if (isLocalOrNeighbor || isTightAlt) {
-          bonus = 7;
-        }
-
+        const closeProv = areProvsClose(locCtx.provCode, h.prov);
+        const tightAlt = deltaAlt === null || deltaAlt <= 300;
+        const bonus = closeProv && tightAlt ? 10 : (closeProv || tightAlt ? 7 : 4);
         if (bonus > bestBonus) {
           bestBonus = bonus;
           const altInfo = deltaAlt !== null ? ` (scarto quota ${deltaAlt} m)` : '';
           const areaInfo = h.place ? ` in ${h.place}` : '';
-          bestText = isLocalOrNeighbor
-            ? `Storico positivo stesso territorio/confinante${areaInfo}${altInfo}`
-            : `Specie attiva in App (forbice ±500 m${areaInfo}${altInfo})`;
+          bestText = closeProv ? `Storico positivo stesso territorio/confinante${areaInfo}${altInfo}` : `Specie attiva in App (forbice ±500 m${areaInfo}${altInfo})`;
         }
       });
-
       if (bestBonus > 0) {
         deltaScore += bestBonus;
         reasons.push(bestText);
       }
     }
 
-    return { deltaScore, reasons };
+    return { deltaScore, reasons, hydricText: hydric.text };
   }
 
-  function refineWaterTextInList(ulEl, soilVal, speciesObj) {
-    if (!ulEl || !speciesObj) return;
-    const items = Array.from(ulEl.querySelectorAll('li'));
-    items.forEach((li) => {
-      const txt = li.textContent || '';
-      if (!/asciutt|secc|umidit[aà]\s+del\s+suolo/i.test(txt)) return;
-
-      if (speciesObj.waterProfile === 'xerotollerante' || speciesObj.waterProfile === 'drenante') {
-        if (Number.isFinite(soilVal) && soilVal >= 0.12 && soilVal <= speciesObj.soilOpt[1]) {
-          li.textContent = `Suolo ben drenato (${soilVal}), condizione favorevole per ${speciesObj.short}`;
-        } else if (Number.isFinite(soilVal) && soilVal > speciesObj.soilOpt[1] + 0.06) {
-          li.textContent = `Umidità del suolo elevata (${soilVal}): ${speciesObj.short} predilige terreni più drenanti`;
-        } else {
-          li.textContent = `Profilo idrico drenante compatibile con ${speciesObj.short}`;
-        }
-      } else if (Number.isFinite(soilVal) && soilVal < speciesObj.soilOpt[0]) {
-        li.textContent = `Deficit idrico del suolo (${soilVal}): ${speciesObj.short} necessita di terreno più fresco`;
-      } else if (Number.isFinite(soilVal) && soilVal <= speciesObj.soilOpt[1]) {
-        li.textContent = `Umidità del suolo (${soilVal}) nella fascia fresca ottimale per ${speciesObj.short}`;
+  function applyHydricText(ulEl, hydricText) {
+    if (!ulEl || !hydricText) return;
+    let replaced = false;
+    Array.from(ulEl.querySelectorAll('li')).forEach((li) => {
+      if (/asciutt|secc|suolo\s+umid|umidit[aà]\s+del\s+suolo/i.test(li.textContent || '')) {
+        li.textContent = hydricText;
+        li.dataset.stHydricLine = '1';
+        replaced = true;
       }
     });
+    if (!replaced) {
+      const existing = ulEl.querySelector('li[data-st-hydric-line="1"]');
+      if (existing) {
+        existing.textContent = hydricText;
+      } else {
+        const li = document.createElement('li');
+        li.dataset.stHydricLine = '1';
+        li.textContent = hydricText;
+        ulEl.insertBefore(li, ulEl.firstChild);
+      }
+    }
   }
 
   function enhanceForecastCards() {
     if (isRunning) return;
     const activeView = document.getElementById('active-module-view');
     if (!activeView || activeView.dataset.activeModule !== 'previsione_tartufi') return;
-
     const resultsEl = document.getElementById('truffle-forecast-results');
     const speciesSelect = document.getElementById('truffle-forecast-species');
     if (!resultsEl || !speciesSelect) return;
 
     const cards = Array.from(resultsEl.querySelectorAll('.module-card'));
-    if (cards.length === 0) return;
-
+    if (!cards.length) return;
     const speciesObj = detectSpecies(speciesSelect.value) || detectSpecies(speciesSelect.selectedOptions?.[0]?.textContent || '');
     if (!speciesObj) return;
 
     const locCtx = getActiveLocationContext();
-    const signature = `${speciesObj.id}|${locCtx.val}|${locCtx.altitude ?? 'na'}|${cards.length}`;
-    if (resultsEl.dataset.stEcoSignature === signature) return;
+    const sig = `${speciesObj.id}|${locCtx.val}|${locCtx.altitude ?? 'na'}|${cards.length}`;
+    if (resultsEl.dataset.stEcoSignature === sig) return;
 
     isRunning = true;
     if (observer) observer.disconnect();
 
     try {
-      injectStyle();
       const rawHarvests = readJSON('storico_raccolta_giornaliera', []);
       const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
-      const ecoAdj = evaluateHistoricalEcoAdjustment(speciesObj, locCtx, rawHarvests, luoghiAltMap);
-
       let summaryCard = null;
-      let bestDayInfo = null;
+      let bestDay = null;
 
       cards.forEach((card) => {
-        const headingH3 = card.querySelector('h3');
-        if (headingH3 && (headingH3.textContent || '').includes('Giorno più favorevole')) {
+        const h3 = card.querySelector('h3');
+        if (h3 && (h3.textContent || '').includes('Giorno più favorevole')) {
           summaryCard = card;
           return;
         }
+        const h4 = card.querySelector('h4');
+        if (!h4) return;
+        const scoreP = Array.from(card.querySelectorAll('p')).find((p) => /Indice\s+\d+\/100/i.test(p.textContent || ''));
+        const mScore = scoreP ? (scoreP.textContent || '').match(/Indice\s+(\d{1,3})\/100/i) : null;
+        if (!mScore) return;
 
-        const headingH4 = card.querySelector('h4');
-        if (!headingH4) return;
-
-        const scoreParagraph = Array.from(card.querySelectorAll('p')).find((p) =>
-          /Indice\s+\d+\/100/i.test(p.textContent || '')
-        );
-        if (!scoreParagraph) return;
-
-        const baseScoreMatch = (scoreParagraph.textContent || '').match(/Indice\s+(\d{1,3})\/100/i);
-        if (!baseScoreMatch) return;
-
-        const origScore = card.dataset.stOrigScore
-          ? parseInt(card.dataset.stOrigScore, 10)
-          : parseInt(baseScoreMatch[1], 10);
+        const origScore = card.dataset.stOrigScore ? parseInt(card.dataset.stOrigScore, 10) : parseInt(mScore[1], 10);
         card.dataset.stOrigScore = String(origScore);
 
-        const newScore = Math.max(5, Math.min(98, origScore + ecoAdj.deltaScore));
+        const pills = Array.from(card.querySelectorAll('.wm-extra-pill'));
+        const soilM = (pills.find((el) => (el.textContent || '').includes('suolo'))?.textContent || '').match(/suolo\s+([0-9.]+)/i);
+        const rainM = (pills.find((el) => (el.textContent || '').includes('15gg'))?.textContent || '').match(/15gg\s+([0-9.]+)/i);
+
+        const adj = evaluateEcoAdjustment(
+          speciesObj,
+          locCtx,
+          rawHarvests,
+          luoghiAltMap,
+          soilM ? parseFloat(soilM[1]) : NaN,
+          rainM ? parseFloat(rainM[1]) : NaN
+        );
+
+        const newScore = Math.max(5, Math.min(98, origScore + adj.deltaScore));
         const level = newScore >= 70 ? 'alta' : newScore >= 45 ? 'media' : 'bassa';
         const color = newScore >= 70 ? '#22c55e' : newScore >= 45 ? '#f59e0b' : '#ef4444';
 
         card.style.borderLeftColor = color;
-        scoreParagraph.innerHTML = `Indice <strong>${newScore}/100</strong> · probabilità <strong>${level}</strong>`;
-
-        const soilPill = Array.from(card.querySelectorAll('.wm-extra-pill')).find((el) =>
-          (el.textContent || '').includes('suolo')
-        );
-        const soilMatch = soilPill ? (soilPill.textContent || '').match(/suolo\s+([0-9.]+)/i) : null;
-        const soilVal = soilMatch ? parseFloat(soilMatch[1]) : NaN;
+        scoreP.innerHTML = `Indice <strong>${newScore}/100</strong> · probabilità <strong>${level}</strong>`;
 
         const ulEl = card.querySelector('ul');
-        refineWaterTextInList(ulEl, soilVal, speciesObj);
-
+        applyHydricText(ulEl, adj.hydricText);
         if (ulEl) {
           Array.from(ulEl.querySelectorAll('li[data-st-eco-reason="1"]')).forEach((el) => el.remove());
-          ecoAdj.reasons.forEach((reasonText) => {
+          adj.reasons.forEach((txt) => {
             const li = document.createElement('li');
             li.dataset.stEcoReason = '1';
-            li.textContent = reasonText;
+            li.textContent = txt;
             ulEl.appendChild(li);
           });
         }
 
-        const dayTitle = (headingH4.textContent || '').trim();
-        if (!bestDayInfo || newScore > bestDayInfo.score) {
-          bestDayInfo = { dayTitle, score: newScore, level, color };
-        }
+        const dayTitle = (h4.textContent || '').trim();
+        if (!bestDay || newScore > bestDay.score) bestDay = { dayTitle, score: newScore, level, color };
       });
 
-      if (summaryCard && bestDayInfo) {
-        summaryCard.style.borderLeftColor = bestDayInfo.color;
+      if (summaryCard && bestDay) {
+        summaryCard.style.borderLeftColor = bestDay.color;
         const h3 = summaryCard.querySelector('h3');
-        if (h3) {
-          h3.textContent = `📈 Giorno più favorevole: ${bestDayInfo.dayTitle}`;
-        }
-        const firstP = summaryCard.querySelector('p');
-        if (firstP) {
-          firstP.innerHTML = firstP.innerHTML.replace(
+        if (h3) h3.textContent = `📈 Giorno più favorevole: ${bestDay.dayTitle}`;
+        const p1 = summaryCard.querySelector('p');
+        if (p1) {
+          p1.innerHTML = p1.innerHTML.replace(
             /Indice\s+<strong>\d+\/100<\/strong>\s*·\s*probabilità\s+<strong>[^<]+<\/strong>/i,
-            `Indice <strong>${bestDayInfo.score}/100</strong> · probabilità <strong>${bestDayInfo.level}</strong>`
+            `Indice <strong>${bestDay.score}/100</strong> · probabilità <strong>${bestDay.level}</strong>`
           );
         }
       }
 
-      resultsEl.dataset.stEcoSignature = signature;
+      resultsEl.dataset.stEcoSignature = sig;
     } finally {
       isRunning = false;
-      if (observer && document.body) {
-        observer.observe(document.body, { childList: true, subtree: true });
-      }
+      if (observer && document.body) observer.observe(document.body, { childList: true, subtree: true });
     }
   }
 
@@ -462,30 +341,24 @@
   function init() {
     scheduleRun();
     document.addEventListener('change', () => {
-      const resultsEl = document.getElementById('truffle-forecast-results');
-      if (resultsEl) delete resultsEl.dataset.stEcoSignature;
+      const el = document.getElementById('truffle-forecast-results');
+      if (el) delete el.dataset.stEcoSignature;
       scheduleRun();
     }, true);
-
     document.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'st-forecast-altitude-apply') {
-        const resultsEl = document.getElementById('truffle-forecast-results');
-        if (resultsEl) delete resultsEl.dataset.stEcoSignature;
+        const el = document.getElementById('truffle-forecast-results');
+        if (el) delete el.dataset.stEcoSignature;
         scheduleRun();
       }
     }, true);
-
     observer = new MutationObserver((mutations) => {
       if (isRunning) return;
-      const activeView = document.getElementById('active-module-view');
-      if (!activeView || activeView.dataset.activeModule !== 'previsione_tartufi') return;
-      const hasAdded = mutations.some((m) => m.addedNodes && m.addedNodes.length > 0);
-      if (hasAdded) scheduleRun();
+      const view = document.getElementById('active-module-view');
+      if (!view || view.dataset.activeModule !== 'previsione_tartufi') return;
+      if (mutations.some((m) => m.addedNodes && m.addedNodes.length > 0)) scheduleRun();
     });
-
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
+    if (document.body) observer.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
