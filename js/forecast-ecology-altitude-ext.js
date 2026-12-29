@@ -11,17 +11,17 @@
   const NATIVE_SELECT_ID = 'truffle-forecast-location';
 
   const SPECIES_ECOLOGY = [
-    { id: 0, short: 'Bianco Pregiato', maxAlt: 850, water: 'igrofilo', rainMin: 35, rainMax: 95, soilOpt: [0.22, 0.38], soilMax: 0.43, tempOpt:, tempTol:, keys: ['magnatum', 'bianco pregiato', 'tartufo bianco'] },
-    { id: 1, short: 'Nero Pregiato', maxAlt: 1250, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.32, tempOpt:, tempTol:, keys: ['melanosporum', 'nero pregiato', 'norcia'] },
-    { id: 2, short: 'Nero Liscio', maxAlt: 1000, water: 'igrofilo', rainMin: 35, rainMax: 90, soilOpt: [0.22, 0.39], soilMax: 0.44, tempOpt:, tempTol:, keys: ['macrosporum', 'nero liscio'] },
-    { id: 3, short: 'Nero Brumale', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOpt:, tempTol: [-1, 17], keys: ['brumale', 'invernale', 'moscatuto'] },
-    { id: 4, short: 'Brumale Moscato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOpt:, tempTol: [-1, 17], keys: ['moschatum', 'moscato'] },
-    { id: 5, short: 'Scorzone Estivo', maxAlt: 1500, water: 'xerotollerante', rainMin: 20, rainMax: 70, soilOpt: [0.11, 0.25], soilMax: 0.32, tempOpt:, tempTol:, keys: ['aestivum', 'scorzone estivo', 'scorzone'] },
-    { id: 6, short: 'Uncinato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 80, soilOpt: [0.18, 0.33], soilMax: 0.39, tempOpt:, tempTol:, keys: ['uncinatum', 'uncinato'] },
-    { id: 7, short: 'Bianchetto / Marzuolo', maxAlt: 1200, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.34, tempOpt:, tempTol:, keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo'] },
-    { id: 8, short: 'Nero Ordinario', maxAlt: 1300, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.19, 0.37], soilMax: 0.43, tempOpt:, tempTol:, keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'] }
+    { id: 0, short: 'Bianco Pregiato', maxAlt: 850, water: 'igrofilo', rainMin: 35, rainMax: 95, soilOpt: [0.22, 0.38], soilMax: 0.43, tempOptMin: 7, tempOptMax: 16, tempTolMin: 3, tempTolMax: 20, keys: ['magnatum', 'bianco pregiato', 'tartufo bianco'] },
+    { id: 1, short: 'Nero Pregiato', maxAlt: 1250, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.32, tempOptMin: 3, tempOptMax: 13, tempTolMin: 0, tempTolMax: 17, keys: ['melanosporum', 'nero pregiato', 'norcia'] },
+    { id: 2, short: 'Nero Liscio', maxAlt: 1000, water: 'igrofilo', rainMin: 35, rainMax: 90, soilOpt: [0.22, 0.39], soilMax: 0.44, tempOptMin: 8, tempOptMax: 18, tempTolMin: 4, tempTolMax: 22, keys: ['macrosporum', 'nero liscio'] },
+    { id: 3, short: 'Nero Brumale', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOptMin: 2, tempOptMax: 12, tempTolMin: -1, tempTolMax: 17, keys: ['brumale', 'invernale', 'moscatuto'] },
+    { id: 4, short: 'Brumale Moscato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOptMin: 2, tempOptMax: 12, tempTolMin: -1, tempTolMax: 17, keys: ['moschatum', 'moscato'] },
+    { id: 5, short: 'Scorzone Estivo', maxAlt: 1500, water: 'xerotollerante', rainMin: 20, rainMax: 70, soilOpt: [0.11, 0.25], soilMax: 0.32, tempOptMin: 14, tempOptMax: 25, tempTolMin: 9, tempTolMax: 29, keys: ['aestivum', 'scorzone estivo', 'scorzone'] },
+    { id: 6, short: 'Uncinato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 80, soilOpt: [0.18, 0.33], soilMax: 0.39, tempOptMin: 7, tempOptMax: 17, tempTolMin: 3, tempTolMax: 21, keys: ['uncinatum', 'uncinato'] },
+    { id: 7, short: 'Bianchetto / Marzuolo', maxAlt: 1200, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.34, tempOptMin: 4, tempOptMax: 14, tempTolMin: 1, tempTolMax: 18, keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo'] },
+    { id: 8, short: 'Nero Ordinario', maxAlt: 1300, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.19, 0.37], soilMax: 0.43, tempOptMin: 6, tempOptMax: 16, tempTolMin: 2, tempTolMax: 20, keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'] }
   ];
-
+  
   const ADJACENT_PROVS = {
     CE: ['IS', 'CB', 'BN', 'AV', 'NA', 'FR', 'LT'],
     IS: ['CE', 'CB', 'AQ', 'CH', 'FR'],
