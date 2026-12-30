@@ -520,4 +520,205 @@
         </div>
       `;
     }).join('');
+    overlay.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:linear-gradient(180deg,#1a241b 0%,#141c15 100%);border-bottom:1px solid #344636;flex-shrink:0;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:0.92rem;color:#e6b83a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Carta Geologica · ${target.title}</div>
+          <div style="font-size:0.74rem;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Specie: <strong style="color:#fef08a;">${spLabel}</strong></div>
+        </div>
+        <button type="button" id="st-geology-modal-close" style="background:rgba(165,68,56,0.92);border:1px solid rgba(239,68,68,0.65);color:#fecaca;border-radius:10px;padding:7px 12px;font-weight:700;font-size:0.82rem;cursor:pointer;flex-shrink:0;">✕ Chiudi</button>
+      </div>
 
+      <div style="position:relative;flex:1;width:100%;height:100%;">
+        <div id="st-geology-leaflet-box" style="position:absolute;inset:0;width:100%;height:100%;background:#13261b;"></div>
+
+        <div style="position:absolute;top:10px;right:10px;z-index:1000;display:flex;flex-direction:column;gap:7px;">
+          <button type="button" id="st-geo-btn-parchi" data-active="0" style="display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:11px;background:rgba(26,36,27,0.94);border:1px solid #344636;color:#f8fafc;font-weight:700;font-size:0.78rem;box-shadow:0 3px 10px rgba(0,0,0,0.35);cursor:pointer;">
+            <span style="color:#e6b83a;display:inline-flex;">${SVG_ICONS.parchi}</span>
+            <span>Parchi: OFF</span>
+          </button>
+          <button type="button" id="st-geo-btn-confini" data-active="0" style="display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:11px;background:rgba(26,36,27,0.94);border:1px solid #344636;color:#f8fafc;font-weight:700;font-size:0.78rem;box-shadow:0 3px 10px rgba(0,0,0,0.35);cursor:pointer;">
+            <span style="color:#e6b83a;display:inline-flex;">${SVG_ICONS.confini}</span>
+            <span>Confini: OFF</span>
+          </button>
+          <button type="button" id="st-geo-btn-legend" style="display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:11px;background:linear-gradient(180deg,#283529 0%,#1f2a20 100%);border:1px solid #e6b83a;color:#fef08a;font-weight:700;font-size:0.78rem;box-shadow:0 3px 10px rgba(0,0,0,0.35);cursor:pointer;">
+            <span style="color:#e6b83a;display:inline-flex;">${SVG_ICONS.legend}</span>
+            <span>Legenda</span>
+          </button>
+        </div>
+
+        <div id="st-geology-legend-drawer" style="display:none;position:absolute;left:10px;right:10px;bottom:62px;z-index:1001;max-height:58vh;overflow-y:auto;background:rgba(15,28,20,0.97);border:1px solid #e6b83a;border-radius:14px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,0.72);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-weight:700;font-size:0.88rem;color:#e6b83a;">Legenda Terreni & Specie Vocate</span>
+            <button type="button" id="st-geo-legend-close" style="background:#243025;border:1px solid #344636;color:#e8ede8;border-radius:8px;padding:4px 9px;font-size:0.76rem;font-weight:700;cursor:pointer;">Chiudi</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:6px 8px;border-radius:8px;background:rgba(22,101,52,0.28);border:1px solid rgba(74,222,128,0.35);font-size:0.76rem;">
+            <span id="st-geology-offline-badge" style="color:${isRegionCached ? '#86efac' : '#fde047'};font-weight:700;">
+              ${isRegionCached ? `✓ Geologia ${regionInfo.label} offline` : `Geologia ${regionInfo.label}: online`}
+            </span>
+            <button type="button" id="st-geology-download-region-btn" style="background:#243025;border:1px solid #e6b83a;color:#e6b83a;border-radius:7px;padding:4px 8px;font-weight:700;font-size:0.74rem;cursor:pointer;">
+              ${isRegionCached ? 'Aggiorna' : 'Salva'} ${regionInfo.label} offline
+            </button>
+          </div>
+          ${legendHtml}
+          <div style="font-size:0.72rem;color:#94a3b8;">Fonte: Servizio Geologico d’Italia – ISPRA (1:100.000).</div>
+        </div>
+
+        <div style="position:absolute;left:10px;right:10px;bottom:10px;z-index:1000;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:rgba(26,36,27,0.94);border:1px solid #344636;font-size:0.78rem;box-shadow:0 4px 12px rgba(0,0,0,0.4);">
+          <label for="st-geology-opacity" style="white-space:nowrap;font-weight:700;color:#e8ede8;">Geologia:</label>
+          <input id="st-geology-opacity" type="range" min="0.15" max="1" step="0.05" value="0.72" style="flex:1;accent-color:#e6b83a;" />
+          <span id="st-geology-opacity-val" style="min-width:34px;text-align:right;color:#e6b83a;font-weight:700;">72%</span>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    document.getElementById('st-geology-modal-close')?.addEventListener('click', closeGeologyModal);
+    const legendDrawer = document.getElementById('st-geology-legend-drawer');
+    document.getElementById('st-geo-btn-legend')?.addEventListener('click', () => {
+      if (!legendDrawer) return;
+      legendDrawer.style.display = legendDrawer.style.display === 'none' ? 'block' : 'none';
+    });
+    document.getElementById('st-geo-legend-close')?.addEventListener('click', () => {
+      if (legendDrawer) legendDrawer.style.display = 'none';
+    });
+
+    const btnParchi = document.getElementById('st-geo-btn-parchi');
+    btnParchi?.addEventListener('click', () => toggleParchiOverlay(btnParchi));
+
+    const btnConfini = document.getElementById('st-geo-btn-confini');
+    btnConfini?.addEventListener('click', () => toggleConfiniOverlay(btnConfini));
+
+    const dlBtn = document.getElementById('st-geology-download-region-btn');
+    const badgeEl = document.getElementById('st-geology-offline-badge');
+    dlBtn?.addEventListener('click', () => {
+      triggerRegionGeologyDownload(regionKey, badgeEl);
+    });
+
+    if (window.L) {
+      const mapEl = document.getElementById('st-geology-leaflet-box');
+      activeMap = window.L.map(mapEl, { zoomControl: true }).setView([target.lat, target.lon], target.zoom);
+
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(activeMap);
+
+      const ispraLayer = createCachedIspraLayer(0.72).addTo(activeMap);
+
+      window.L.circleMarker([target.lat, target.lon], {
+        radius: 8,
+        color: '#e6b83a',
+        weight: 2.5,
+        fillColor: '#16a34a',
+        fillOpacity: 0.85
+      }).addTo(activeMap).bindPopup(`<strong>${target.title}</strong><br>${spLabel}`).openPopup();
+
+      const slider = document.getElementById('st-geology-opacity');
+      const valLabel = document.getElementById('st-geology-opacity-val');
+      slider?.addEventListener('input', () => {
+        const op = parseFloat(slider.value);
+        ispraLayer.setOpacity(op);
+        if (valLabel) valLabel.textContent = `${Math.round(op * 100)}%`;
+      });
+
+      setTimeout(() => {
+        if (activeMap) activeMap.invalidateSize();
+      }, 150);
+    }
+  }
+
+  function setupOfflineMapRegionHook() {
+    document.addEventListener('click', (e) => {
+      const btn = e.target?.closest('button');
+      if (!btn) return;
+      const activeView = document.getElementById('active-module-view');
+      if (!activeView || activeView.dataset.activeModule !== 'mappa_offline') return;
+
+      const txt = (btn.textContent || '').toLowerCase();
+      if (!txt.includes('scarica') && !txt.includes('avvia') && !txt.includes('download')) return;
+
+      let detectedKey = null;
+      activeView.querySelectorAll('select').forEach((sel) => {
+        if (detectedKey) return;
+        const optTxt = sel.selectedOptions && sel.selectedOptions.length > 0 ? sel.selectedOptions.item(0).textContent : sel.value;
+        detectedKey = detectRegionKeyFromText(optTxt);
+      });
+      if (!detectedKey) {
+        detectedKey = detectRegionKeyFromText(btn.textContent || '');
+      }
+      if (!detectedKey) return;
+
+      let statusBanner = activeView.querySelector('#st-geology-offline-sync-banner');
+      if (!statusBanner) {
+        statusBanner = document.createElement('div');
+        statusBanner.id = 'st-geology-offline-sync-banner';
+        statusBanner.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(22,101,52,0.28);border:1px solid rgba(74,222,128,0.4);color:#bbf7d0;font-size:0.8rem;font-weight:600;';
+        btn.parentElement?.appendChild(statusBanner);
+      }
+
+      triggerRegionGeologyDownload(detectedKey, statusBanner);
+    }, true);
+  }
+
+  function injectGeologyButton() {
+    const speciesSel = document.getElementById('truffle-forecast-species');
+    if (!speciesSel) return;
+
+    const root = document.getElementById('active-module-view') || document.body;
+    const cards = Array.from(root.querySelectorAll('.module-card'));
+    if (!cards.length) return;
+
+    const targetCard =
+      cards.find((c) => (c.querySelector('h3')?.textContent || '').includes('Parametri previsione')) || cards.at(0);
+    if (!targetCard) return;
+
+    if (targetCard.querySelector('#st-forecast-open-geology-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'st-forecast-open-geology-btn';
+    btn.style.cssText = [
+      'margin-top:9px',
+      'width:100%',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'gap:8px',
+      'padding:10px 12px',
+      'border-radius:10px',
+      'background:linear-gradient(135deg, rgba(22,101,52,0.55), rgba(20,83,45,0.75))',
+'border:1px solid rgba(212,175,55,0.45)',
+'color:#f8fafc',
+'font-weight:700',
+'font-size:0.86rem',
+'cursor:pointer'
+].join(';');
+btn.innerHTML = ${SVG_ICONS.map}<span>Consulta Carta Geologica & Terreni qui</span>;
+btn.addEventListener('click', openGeologyModal);
+const soilBox = targetCard.querySelector('#st-forecast-soil-guide-box');
+if (soilBox && soilBox.parentNode === targetCard) {
+soilBox.insertAdjacentElement('afterend', btn);
+} else {
+targetCard.appendChild(btn);
+}
+}
+function scheduleBtn() {
+if (btnTimer) clearTimeout(btnTimer);
+btnTimer = setTimeout(injectGeologyButton, 180);
+}
+function init() {
+setupOfflineMapRegionHook();
+scheduleBtn();
+setInterval(injectGeologyButton, 1000);
+document.addEventListener('change', scheduleBtn, true);
+const obs = new MutationObserver(scheduleBtn);
+if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+}
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+init();
+}
+})();
