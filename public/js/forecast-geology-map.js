@@ -593,6 +593,9 @@
     dlBtn?.addEventListener('click', () => {
       triggerRegionGeologyDownload(regionKey, badgeEl);
     });
+    const hideDuplicateStyle = document.createElement('style');
+    hideDuplicateStyle.textContent = '#st-geology-leaflet-box .leaflet-bottom.leaflet-left { display: none !important; }';
+    overlay.appendChild(hideDuplicateStyle);
 
     if (window.L) {
       const mapEl = document.getElementById('st-geology-leaflet-box');
