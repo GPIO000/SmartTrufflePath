@@ -695,7 +695,7 @@
 'font-size:0.86rem',
 'cursor:pointer'
 ].join(';');
-btn.innerHTML = ${SVG_ICONS.map}<span>Consulta Carta Geologica & Terreni qui</span>;
+btn.innerHTML = SVG_ICONS.map + '<span>Consulta Carta Geologica & Terreni qui</span>';
 btn.addEventListener('click', openGeologyModal);
 const soilBox = targetCard.querySelector('#st-forecast-soil-guide-box');
 if (soilBox && soilBox.parentNode === targetCard) {
