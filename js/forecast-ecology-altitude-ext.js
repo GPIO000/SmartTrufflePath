@@ -10,16 +10,16 @@
   const PROXY_SELECT_ID = 'st-truffle-forecast-location-proxy';
   const NATIVE_SELECT_ID = 'truffle-forecast-location';
 
-  const SPECIES_ECOLOGY = [
-    { id: 0, short: 'Bianco Pregiato', maxAlt: 850, water: 'igrofilo', rainMin: 35, rainMax: 95, soilOpt: [0.22, 0.38], soilMax: 0.43, tempOptMin: 7, tempOptMax: 16, tempTolMin: 3, tempTolMax: 20, keys: ['magnatum', 'bianco pregiato', 'tartufo bianco'] },
-    { id: 1, short: 'Nero Pregiato', maxAlt: 1250, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.32, tempOptMin: 3, tempOptMax: 13, tempTolMin: 0, tempTolMax: 17, keys: ['melanosporum', 'nero pregiato', 'norcia'] },
-    { id: 2, short: 'Nero Liscio', maxAlt: 1000, water: 'igrofilo', rainMin: 35, rainMax: 90, soilOpt: [0.22, 0.39], soilMax: 0.44, tempOptMin: 8, tempOptMax: 18, tempTolMin: 4, tempTolMax: 22, keys: ['macrosporum', 'nero liscio'] },
-    { id: 3, short: 'Nero Brumale', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOptMin: 2, tempOptMax: 12, tempTolMin: -1, tempTolMax: 17, keys: ['brumale', 'invernale', 'moscatuto'] },
-    { id: 4, short: 'Brumale Moscato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOptMin: 2, tempOptMax: 12, tempTolMin: -1, tempTolMax: 17, keys: ['moschatum', 'moscato'] },
-    { id: 5, short: 'Scorzone Estivo', maxAlt: 1500, water: 'xerotollerante', rainMin: 20, rainMax: 70, soilOpt: [0.11, 0.25], soilMax: 0.32, tempOptMin: 14, tempOptMax: 25, tempTolMin: 9, tempTolMax: 29, keys: ['aestivum', 'scorzone estivo', 'scorzone'] },
-    { id: 6, short: 'Uncinato', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 80, soilOpt: [0.18, 0.33], soilMax: 0.39, tempOptMin: 7, tempOptMax: 17, tempTolMin: 3, tempTolMax: 21, keys: ['uncinatum', 'uncinato'] },
-    { id: 7, short: 'Bianchetto / Marzuolo', maxAlt: 1200, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.34, tempOptMin: 4, tempOptMax: 14, tempTolMin: 1, tempTolMax: 18, keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo'] },
-    { id: 8, short: 'Nero Ordinario', maxAlt: 1300, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.19, 0.37], soilMax: 0.43, tempOptMin: 6, tempOptMax: 16, tempTolMin: 2, tempTolMax: 20, keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'] }
+    const SPECIES_ECOLOGY = [
+    { id: 0, short: 'Bianco Pregiato', minAlt: 80, optAlt: '150–650 m', maxAlt: 850, water: 'igrofilo', rainMin: 35, rainMax: 95, soilOpt: [0.22, 0.38], soilMax: 0.43, tempOptMin: 7, tempOptMax: 16, tempTolMin: 3, tempTolMax: 20, keys: ['magnatum', 'bianco pregiato', 'tartufo bianco'] },
+    { id: 1, short: 'Nero Pregiato', minAlt: 200, optAlt: '350–950 m', maxAlt: 1250, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.32, tempOptMin: 3, tempOptMax: 13, tempTolMin: 0, tempTolMax: 17, keys: ['melanosporum', 'nero pregiato', 'norcia'] },
+    { id: 2, short: 'Nero Liscio', minAlt: 100, optAlt: '200–750 m', maxAlt: 1000, water: 'igrofilo', rainMin: 35, rainMax: 90, soilOpt: [0.22, 0.39], soilMax: 0.44, tempOptMin: 8, tempOptMax: 18, tempTolMin: 4, tempTolMax: 22, keys: ['macrosporum', 'nero liscio'] },
+    { id: 3, short: 'Nero Brumale', minAlt: 250, optAlt: '450–1200 m', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOptMin: 2, tempOptMax: 12, tempTolMin: -1, tempTolMax: 17, keys: ['brumale', 'invernale', 'moscatuto'] },
+    { id: 4, short: 'Brumale Moscato', minAlt: 250, optAlt: '450–1200 m', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.18, 0.35], soilMax: 0.41, tempOptMin: 2, tempOptMax: 12, tempTolMin: -1, tempTolMax: 17, keys: ['moschatum', 'moscato'] },
+    { id: 5, short: 'Scorzone Estivo', minAlt: 100, optAlt: '300–1100 m', maxAlt: 1500, water: 'xerotollerante', rainMin: 20, rainMax: 70, soilOpt: [0.11, 0.25], soilMax: 0.32, tempOptMin: 14, tempOptMax: 25, tempTolMin: 9, tempTolMax: 29, keys: ['aestivum', 'scorzone estivo', 'scorzone'] },
+    { id: 6, short: 'Uncinato', minAlt: 300, optAlt: '500–1250 m', maxAlt: 1600, water: 'mesofilo', rainMin: 30, rainMax: 80, soilOpt: [0.18, 0.33], soilMax: 0.39, tempOptMin: 7, tempOptMax: 17, tempTolMin: 3, tempTolMax: 21, keys: ['uncinatum', 'uncinato'] },
+    { id: 7, short: 'Bianchetto / Marzuolo', minAlt: 50, optAlt: '150–850 m', maxAlt: 1200, water: 'drenante', rainMin: 25, rainMax: 75, soilOpt: [0.13, 0.27], soilMax: 0.34, tempOptMin: 4, tempOptMax: 14, tempTolMin: 1, tempTolMax: 18, keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo'] },
+    { id: 8, short: 'Nero Ordinario', minAlt: 250, optAlt: '450–1050 m', maxAlt: 1300, water: 'mesofilo', rainMin: 30, rainMax: 85, soilOpt: [0.19, 0.37], soilMax: 0.43, tempOptMin: 6, tempOptMax: 16, tempTolMin: 2, tempTolMax: 20, keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario'] }
   ];
   
   const ADJACENT_PROVS = {
@@ -125,7 +125,9 @@
       }
     }
 
-    return { val, label, altitude, provCode: extractProv(label) };
+      const isGenericArea = Boolean(val && !val.startsWith('poi_') && val !== 'current_gps');
+    return { val, label, altitude, provCode: extractProv(label), isGenericArea };
+    
   }
 
   function getHarvestAltitude(h, luoghiAltMap) {
@@ -204,13 +206,31 @@
     const reasons = [];
     let deltaScore = 0;
 
-    if (Number.isFinite(locCtx.altitude)) {
+        if (Number.isFinite(locCtx.altitude)) {
       if (locCtx.altitude > speciesObj.maxAlt) {
-        deltaScore -= 24;
-        reasons.push(`Quota area (${locCtx.altitude} m) oltre il limite ecologico di ${speciesObj.short} (max ${speciesObj.maxAlt} m)`);
+        if (locCtx.isGenericArea) {
+          reasons.push(
+            `Comprensorio ampio (${locCtx.altitude} m in quota): per ${speciesObj.short} scendere nella fascia ${speciesObj.optAlt} (max ${speciesObj.maxAlt} m)`
+          );
+        } else {
+          deltaScore -= 24;
+          reasons.push(
+            `Quota punto (${locCtx.altitude} m) oltre il limite ecologico di ${speciesObj.short} (max ${speciesObj.maxAlt} m)`
+          );
+        }
+      } else if (locCtx.isGenericArea && locCtx.altitude < speciesObj.minAlt) {
+        reasons.push(
+          `Quota area (${locCtx.altitude} m) bassa per ${speciesObj.short}: salire nella fascia ${speciesObj.optAlt}`
+        );
       } else {
-        reasons.push(`Quota area (${locCtx.altitude} m) compatibile con ${speciesObj.short} (limite ${speciesObj.maxAlt} m)`);
+        reasons.push(
+          `Quota area (${locCtx.altitude} m) compatibile con ${speciesObj.short} (fascia ideale ${speciesObj.optAlt}, max ${speciesObj.maxAlt} m)`
+        );
       }
+    } else if (locCtx.isGenericArea) {
+      reasons.push(
+        `Fascia altimetrica consigliata nel comprensorio per ${speciesObj.short}: ${speciesObj.optAlt} (max ${speciesObj.maxAlt} m)`
+      );
     }
 
     const hydric = evaluateSpeciesHydricBalance(speciesObj, soilVal, rain15Val);
@@ -280,12 +300,14 @@
     }
   }
 
-    function enhanceForecastCards() {
+      function enhanceForecastCards() {
     if (isRunning) return;
-    const resultsEl = document.getElementById('truffle-forecast-results');
-    if (!resultsEl || resultsEl.offsetParent === null) return;
+    const activeView = document.getElementById('active-module-view');
+    if (!activeView || activeView.dataset.activeModule !== 'previsione_tartufi') return;
 
-    const cards = Array.from(resultsEl.querySelectorAll('.module-card'));
+    const cards = Array.from(activeView.querySelectorAll('.module-card')).filter(
+      (c) => c.offsetParent !== null && (c.querySelector('h4') || (c.querySelector('h3')?.textContent || '').includes('Giorno più favorevole'))
+    );
     if (!cards.length) return;
 
     const speciesSelect = document.getElementById('truffle-forecast-species');
@@ -295,12 +317,13 @@
     const locCtx = getActiveLocationContext();
     const firstCardSnippet = (cards[0]?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
     const sig = `${speciesObj.id}|${locCtx.val}|${locCtx.altitude ?? 'na'}|${cards.length}|${firstCardSnippet}`;
-    if (resultsEl.dataset.stEcoSignature === sig) return;
+    if (activeView.dataset.stEcoSignature === sig) return;
 
     isRunning = true;
     if (observer) observer.disconnect();
 
     try {
+
       const rawHarvests = readJSON('storico_raccolta_giornaliera', []);
       const luoghiAltMap = readJSON(ALTITUDE_MAP_KEY, {});
       let summaryCard = null;
@@ -374,10 +397,10 @@
         }
       }
 
-      resultsEl.dataset.stEcoSignature = sig;
+            activeView.dataset.stEcoSignature = sig;
     } finally {
       isRunning = false;
-      if (observer && document.body) observer.observe(document.body, { childList: true, subtree: true });
+      if (observer && document.body) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
   }
 
@@ -389,27 +412,26 @@
   function init() {
     scheduleRun();
     document.addEventListener('change', () => {
-      const el = document.getElementById('truffle-forecast-results');
+      const el = document.getElementById('active-module-view');
       if (el) delete el.dataset.stEcoSignature;
       scheduleRun();
     }, true);
     document.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'st-forecast-altitude-apply') {
-        const el = document.getElementById('truffle-forecast-results');
+        const el = document.getElementById('active-module-view');
         if (el) delete el.dataset.stEcoSignature;
         scheduleRun();
       }
     }, true);
-      observer = new MutationObserver((mutations) => {
+    observer = new MutationObserver((mutations) => {
       if (isRunning) return;
-      const resultsEl = document.getElementById('truffle-forecast-results');
-      if (!resultsEl || resultsEl.offsetParent === null) return;
+      const view = document.getElementById('active-module-view');
+      if (!view || view.dataset.activeModule !== 'previsione_tartufi') return;
       if (mutations.some((m) => (m.addedNodes && m.addedNodes.length > 0) || m.type === 'characterData')) {
         scheduleRun();
       }
     });
     if (document.body) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-
   }
 
   if (document.readyState === 'loading') {
@@ -418,3 +440,4 @@
     init();
   }
 })();
+
