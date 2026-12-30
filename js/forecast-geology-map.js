@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const ISPRA_WMS_100K = 'https://isprambiente.it';
+  const ISPRA_WMS_100K = 'https://sinacloud.isprambiente.it/arcgisgeo/services/geo/SGI_ISPRA_geologia100K/MapServer/WMSServer';
   const PROXY_SELECT_ID = 'st-truffle-forecast-location-proxy';
   const NATIVE_SELECT_ID = 'truffle-forecast-location';
 
@@ -199,7 +199,7 @@
       }).addTo(activeMap);
 
       const ispraLayer = window.L.tileLayer.wms(ISPRA_WMS_100K, {
-        layers: 'GEOLOGIA_100K',
+        layers: '0',
         format: 'image/png',
         transparent: true,
         opacity: 0.72,
