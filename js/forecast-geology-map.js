@@ -494,32 +494,32 @@
       'color:#f1f5f9'
     ].join(';');
 
-    const legendHtml = GEO_LEGEND.map((item) => {
+        const legendHtml = GEO_LEGEND.map((item) => {
       const isMatch = item.speciesKeys.some((k) => spLow.includes(k));
       const badges = item.speciesList.map((spName) => {
         const activeBadge = spLow.includes(spName.toLowerCase().split('/')[0].trim());
-        return `<span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:0.74rem;font-weight:700;margin:2px 4px 0 0;${
-          activeBadge
-            ? 'background:rgba(230,184,58,0.28);border:1px solid #e6b83a;color:#fde047;'
-            : 'background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.3);color:#e2e8f0;'
-        }">${activeBadge ? '★ ' : ''}${spName}</span>`;
+        const badgeStyle = activeBadge
+          ? 'background:rgba(230,184,58,0.28);border:1px solid #e6b83a;color:#fde047;'
+          : 'background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.3);color:#e2e8f0;';
+        return '<span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:0.74rem;font-weight:700;margin:2px 4px 0 0;' + badgeStyle + '">' + (activeBadge ? '★ ' : '') + spName + '</span>';
       }).join('');
 
-      return `
-        <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;padding:7px 8px;border-radius:8px;font-size:0.8rem;line-height:1.35;${
-          isMatch
-            ? 'background:rgba(212,175,55,0.14);border:1px solid rgba(212,175,55,0.5);'
-            : 'background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.15);'
-        }">
-          <span style="width:14px;height:14px;border-radius:4px;background:${item.color};flex-shrink:0;margin-top:2px;border:1px solid rgba(255,255,255,0.45);"></span>
-          <div style="flex:1;">
-            <div style="font-weight:700;color:#f8fafc;">${item.title}</div>
-            <div style="color:#cbd5e1;margin-bottom:4px;">${item.desc}</div>
-            <div><span style="font-size:0.72rem;color:#94a3b8;margin-right:4px;">Specie adatte:</span>${badges}</div>
-          </div>
-        </div>
-      `;
+      const rowStyle = isMatch
+        ? 'background:rgba(212,175,55,0.14);border:1px solid rgba(212,175,55,0.5);'
+        : 'background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.15);';
+
+      return (
+        '<div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;padding:7px 8px;border-radius:8px;font-size:0.8rem;line-height:1.35;' + rowStyle + '">' +
+          '<span style="width:14px;height:14px;border-radius:4px;background:' + item.color + ';flex-shrink:0;margin-top:2px;border:1px solid rgba(255,255,255,0.45);"></span>' +
+          '<div style="flex:1;">' +
+            '<div style="font-weight:700;color:#f8fafc;">' + item.title + '</div>' +
+            '<div style="color:#cbd5e1;margin-bottom:4px;">' + item.desc + '</div>' +
+            '<div><span style="font-size:0.72rem;color:#94a3b8;margin-right:4px;">Specie adatte:</span>' + badges + '</div>' +
+          '</div>' +
+        '</div>'
+      );
     }).join('');
+
     overlay.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:linear-gradient(180deg,#1a241b 0%,#141c15 100%);border-bottom:1px solid #344636;flex-shrink:0;">
         <div style="min-width:0;flex:1;">
