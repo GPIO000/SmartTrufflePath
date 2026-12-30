@@ -300,10 +300,9 @@
     }
   }
 
-      function enhanceForecastCards() {
+        function enhanceForecastCards() {
     if (isRunning) return;
-    const activeView = document.getElementById('active-module-view');
-    if (!activeView || activeView.dataset.activeModule !== 'previsione_tartufi') return;
+    const activeView = document.getElementById('active-module-view') || document.body;
 
     const cards = Array.from(activeView.querySelectorAll('.module-card')).filter(
       (c) => c.offsetParent !== null && (c.querySelector('h4') || (c.querySelector('h3')?.textContent || '').includes('Giorno più favorevole'))
@@ -423,21 +422,12 @@
         scheduleRun();
       }
     }, true);
-    observer = new MutationObserver((mutations) => {
+        observer = new MutationObserver((mutations) => {
       if (isRunning) return;
-      const view = document.getElementById('active-module-view');
-      if (!view || view.dataset.activeModule !== 'previsione_tartufi') return;
+      if (!document.getElementById('truffle-forecast-species')) return;
       if (mutations.some((m) => (m.addedNodes && m.addedNodes.length > 0) || m.type === 'characterData')) {
         scheduleRun();
       }
     });
-    if (document.body) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init, { once: true });
-  } else {
-    init();
-  }
-})();
+    
 
