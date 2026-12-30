@@ -300,12 +300,13 @@
     }
   }
 
-        function enhanceForecastCards() {
+          function enhanceForecastCards() {
     if (isRunning) return;
     const activeView = document.getElementById('active-module-view') || document.body;
+    if (!document.getElementById('truffle-forecast-species')) return;
 
     const cards = Array.from(activeView.querySelectorAll('.module-card')).filter(
-      (c) => c.offsetParent !== null && (c.querySelector('h4') || (c.querySelector('h3')?.textContent || '').includes('Giorno più favorevole'))
+      (c) => c.querySelector('h4') || (c.querySelector('h3')?.textContent || '').includes('Giorno più favorevole')
     );
     if (!cards.length) return;
 
@@ -314,9 +315,10 @@
     const speciesObj = detectSpecies(rawSp) || SPECIES_ECOLOGY[0];
 
     const locCtx = getActiveLocationContext();
-    const firstCardSnippet = (cards[0]?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    const sig = `${speciesObj.id}|${locCtx.val}|${locCtx.altitude ?? 'na'}|${cards.length}|${firstCardSnippet}`;
-    if (activeView.dataset.stEcoSignature === sig) return;
+    const firstDayCard = cards.find((c) => c.querySelector('h4'));
+    const rawPills = (firstDayCard?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const sig = `${speciesObj.id}|${locCtx.val}|${locCtx.altitude ?? 'na'}|${cards.length}|${rawPills}`;
+    if (activeView.dataset.stEcoSignature === sig && firstDayCard?.querySelector('li[data-st-eco-reason="1"]')) return;
 
     isRunning = true;
     if (observer) observer.disconnect();
@@ -408,8 +410,9 @@
     debounceTimer = setTimeout(enhanceForecastCards, 240);
   }
 
-  function init() {
+    function init() {
     scheduleRun();
+    setInterval(enhanceForecastCards, 1200);
     document.addEventListener('change', () => {
       const el = document.getElementById('active-module-view');
       if (el) delete el.dataset.stEcoSignature;
