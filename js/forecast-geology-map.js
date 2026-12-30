@@ -4,7 +4,6 @@
 (function () {
   'use strict';
 
-  const ISPRA_WMS_100K = 'https://isprambiente.it';
   const GEOLOGY_CACHE_NAME = 'smarttruffle-geology-offline';
   const GEOLOGY_REGIONS_KEY = 'smarttruffle_geology_cached_regions';
   const PROXY_SELECT_ID = 'st-truffle-forecast-location-proxy';
@@ -53,7 +52,6 @@
     langhe: { lat: 44.615, lon: 8.015, zoom: 11 },
     acqualagna: { lat: 43.615, lon: 12.675, zoom: 12 }
   };
-  const ISPRA_WMS_URL = 'https://isprambiente.it';
 
   const GEO_LEGEND = [
     {
