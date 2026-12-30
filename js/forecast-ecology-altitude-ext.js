@@ -422,12 +422,22 @@
         scheduleRun();
       }
     }, true);
-        observer = new MutationObserver((mutations) => {
+            observer = new MutationObserver((mutations) => {
       if (isRunning) return;
       if (!document.getElementById('truffle-forecast-species')) return;
       if (mutations.some((m) => (m.addedNodes && m.addedNodes.length > 0) || m.type === 'characterData')) {
         scheduleRun();
       }
     });
+    if (document.body) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
+
     
 
