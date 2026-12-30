@@ -1,5 +1,5 @@
 /**
- * SmartTrufflePath - Guida Semplice al Terreno Ideale per Specie
+ * SmartTrufflePath - Guida Semplice al Terreno Ideale e Fascia di Quota per Specie
  * Integrata nella card di "Previsione Uscita Tartufi" (100% offline-ready)
  */
 (function () {
@@ -9,6 +9,7 @@
     {
       id: 0,
       name: 'Bianco Pregiato',
+      altRange: '150–650 m s.l.m. (limite massimo 850 m)',
       soilType: 'Terreno soffice, fresco e leggero (sabbioso o limoso morbido, mai duro o compatto).',
       where: 'Fondovalle, vicino a fossi, ruscelli e boschi umidi con pioppi, salici, querce e tigli.',
       keys: ['magnatum', 'bianco pregiato', 'tartufo bianco']
@@ -16,6 +17,7 @@
     {
       id: 1,
       name: 'Nero Pregiato',
+      altRange: '350–950 m s.l.m. (limite massimo 1.250 m)',
       soilType: 'Terreno chiaro, calcareo, pietroso e molto drenante (l’acqua scivola via senza ristagni).',
       where: 'Versanti soleggiati con roverella e leccio, spesso nei classici "pianelli" senza erba.',
       keys: ['melanosporum', 'nero pregiato', 'norcia']
@@ -23,6 +25,7 @@
     {
       id: 2,
       name: 'Nero Liscio',
+      altRange: '200–750 m s.l.m. (limite massimo 1.000 m)',
       soilType: 'Terreno fresco di fondovalle, morbido e fertile ma mai paludoso.',
       where: 'Boschi umidi e ombrosi vicino a corsi d’acqua, sotto querce, noccioli, carpini e pioppi.',
       keys: ['macrosporum', 'nero liscio']
@@ -30,6 +33,7 @@
     {
       id: 3,
       name: 'Nero Brumale',
+      altRange: '450–1.200 m s.l.m. (limite massimo 1.600 m)',
       soilType: 'Terreno calcareo scuro e ricco di foglie decomposte (humus), più umido e compatto.',
       where: 'Nel fitto del bosco ombroso sotto querce, carpini, noccioli e faggi.',
       keys: ['brumale', 'invernale', 'moscatuto']
@@ -37,6 +41,7 @@
     {
       id: 4,
       name: 'Brumale Moscato',
+      altRange: '450–1.200 m s.l.m. (limite massimo 1.600 m)',
       soilType: 'Terreno calcareo scuro e ricco di humus, fresco e ben riparato.',
       where: 'Boschi ombrosi di faggio, carpino, nocciolo e quercia.',
       keys: ['moschatum', 'moscato']
@@ -44,6 +49,7 @@
     {
       id: 5,
       name: 'Scorzone Estivo',
+      altRange: '300–1.100 m s.l.m. (limite massimo 1.500 m)',
       soilType: 'Terreno calcareo, anche magro, sassoso e asciutto (molto adattabile).',
       where: 'Boschi radi e soleggiati di roverella, leccio, carpino e pino, spesso vicino ai pianelli.',
       keys: ['aestivum', 'scorzone estivo', 'scorzone']
@@ -51,6 +57,7 @@
     {
       id: 6,
       name: 'Uncinato',
+      altRange: '500–1.250 m s.l.m. (limite massimo 1.600 m)',
       soilType: 'Terreno calcareo di bosco, fresco e ricco di lettiera di foglie, mai arido.',
       where: 'Versanti freschi e ombrosi in boschi di faggio, carpino, nocciolo e roverella.',
       keys: ['uncinatum', 'uncinato']
@@ -58,6 +65,7 @@
     {
       id: 7,
       name: 'Bianchetto / Marzuolo',
+      altRange: '150–850 m s.l.m. (limite massimo 1.200 m)',
       soilType: 'Terreno sciolto, sabbioso o ghiaioso dove si scava facilmente, anche poco calcareo.',
       where: 'Pinete, boschi misti e radure sabbiose sotto pini, querce e noccioli.',
       keys: ['borchii', 'albidum', 'bianchetto', 'marzuolo']
@@ -65,6 +73,7 @@
     {
       id: 8,
       name: 'Nero Ordinario / Bagnolese',
+      altRange: '450–1.050 m s.l.m. (limite massimo 1.300 m)',
       soilType: 'Terreno calcareo-vulcanico fresco, soffice e ricco di humus.',
       where: 'Boschi freschi di faggio, cerro, nocciolo e castagno sui versanti collinari e montani.',
       keys: ['mesentericum', 'bagnoli', 'bagnolese', 'nero ordinario']
@@ -90,6 +99,17 @@
     return SOIL_GUIDES.find((g) => g.keys.some((k) => low.includes(k))) || SOIL_GUIDES[0];
   }
 
+  function getSelectedSpeciesRaw(speciesSel) {
+    const customBtn =
+      speciesSel.parentElement?.querySelector('[aria-expanded], .st-species-picker-btn, button') ||
+      document.querySelector('[data-target="truffle-forecast-species"]');
+    const btnText = (customBtn?.textContent || '').trim();
+    if (btnText && /T\.\s+[a-z]+/i.test(btnText)) {
+      return btnText;
+    }
+    return speciesSel.selectedOptions?.[0]?.textContent || speciesSel.value;
+  }
+
   function renderSoilBox() {
     const speciesSel = document.getElementById('truffle-forecast-species');
     if (!speciesSel) return;
@@ -99,10 +119,10 @@
     if (!cards.length) return;
 
     const targetCard =
-      cards.find((c) => (c.querySelector('h3')?.textContent || '').includes('Giorno più favorevole')) || cards[0];
+      cards.find((c) => (c.querySelector('h3')?.textContent || '').includes('Parametri previsione')) || cards[0];
     if (!targetCard) return;
 
-    const rawSp = speciesSel.selectedOptions?.[0]?.textContent || speciesSel.value;
+    const rawSp = getSelectedSpeciesRaw(speciesSel);
     const guide = detectGuide(rawSp);
 
     let box = targetCard.querySelector('#st-forecast-soil-guide-box');
@@ -126,25 +146,28 @@
     box.dataset.speciesId = String(guide.id);
 
     box.innerHTML = `
-      <div style="font-weight:700;color:#e6b83a;margin-bottom:4px;">
-        🪨 Terreno ideale per ${guide.name}
+      <div style="font-weight:700;color:#e6b83a;margin-bottom:5px;">
+        🪨 Terreno e quota ideale per ${guide.name}
       </div>
-      <div style="margin-bottom:3px;"><strong>Come deve essere:</strong> ${guide.soilType}</div>
-      <div><strong>Dove cercarlo:</strong> ${guide.where}</div>
+      <div style="margin-bottom:4px;"><strong>⛰️ Quota ideale:</strong> ${guide.altRange}</div>
+      <div style="margin-bottom:4px;"><strong>🌱 Come deve essere il terreno:</strong> ${guide.soilType}</div>
+      <div><strong>🌲 Dove cercarlo:</strong> ${guide.where}</div>
     `;
   }
 
   function schedule() {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(renderSoilBox, 220);
+    timer = setTimeout(renderSoilBox, 60);
   }
 
   function init() {
     schedule();
-    setInterval(renderSoilBox, 1200);
+    setInterval(renderSoilBox, 600);
     document.addEventListener('change', schedule, true);
+    document.addEventListener('click', schedule, true);
+    document.addEventListener('touchend', schedule, true);
     const obs = new MutationObserver(schedule);
-    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
   if (document.readyState === 'loading') {
