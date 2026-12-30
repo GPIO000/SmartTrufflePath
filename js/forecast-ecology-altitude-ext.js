@@ -110,13 +110,18 @@
       if (pois[idx] && Number.isFinite(Number(pois[idx].altitude))) altitude = Math.round(Number(pois[idx].altitude));
     }
 
-    if (altitude === null && label) {
+        if (altitude === null && label) {
       const altMatch = label.match(/(\d{2,4})\s*m\b/i);
       if (altMatch) {
         altitude = parseInt(altMatch[1], 10);
       } else {
-        const cleanPlace = label.split('·')[0].replace(/^[^A-Za-zÀ-ÖØ-öø-ÿ0-9]+/u, '').trim();
-        if (cleanPlace && Number.isFinite(Number(luoghiAltMap[cleanPlace]))) altitude = Math.round(Number(luoghiAltMap[cleanPlace]));
+        const cleanFull = label.split('·')[0].replace(/^[^A-Za-zÀ-ÖØ-öø-ÿ0-9]+/u, '').trim();
+        const cleanNoProv = cleanFull.replace(/\([A-Za-z]{2}\)/g, '').trim();
+        if (cleanFull && Number.isFinite(Number(luoghiAltMap[cleanFull]))) {
+          altitude = Math.round(Number(luoghiAltMap[cleanFull]));
+        } else if (cleanNoProv && Number.isFinite(Number(luoghiAltMap[cleanNoProv]))) {
+          altitude = Math.round(Number(luoghiAltMap[cleanNoProv]));
+        }
       }
     }
 
@@ -316,10 +321,11 @@
         const origScore = card.dataset.stOrigScore ? parseInt(card.dataset.stOrigScore, 10) : parseInt(mScore[1], 10);
         card.dataset.stOrigScore = String(origScore);
 
-        const pills = Array.from(card.querySelectorAll('.wm-extra-pill'));
-        const soilM = (pills.find((el) => (el.textContent || '').includes('suolo'))?.textContent || '').match(/suolo\s+([0-9.]+)/i);
-        const rainM = (pills.find((el) => (el.textContent || '').includes('15gg'))?.textContent || '').match(/15gg\s+([0-9.]+)/i);
-        const tempM = (pills.find((el) => (el.textContent || '').includes('°'))?.textContent || '').match(/(-?[0-9.]+)\s*°/);
+        const pillsText = Array.from(card.querySelectorAll('.wm-extra-pill')).map((el) => el.textContent || '').join(' ');
+        const fullText = `${pillsText} ${card.textContent || ''}`;
+        const soilM = fullText.match(/suolo\s+([0-9.]+)/i);
+        const rainM = fullText.match(/15gg\s+([0-9.]+)/i);
+        const tempM = fullText.match(/(-?[0-9.]+)\s*°/);
 
         const adj = evaluateEcoAdjustment(
           speciesObj,
@@ -394,13 +400,16 @@
         scheduleRun();
       }
     }, true);
-    observer = new MutationObserver((mutations) => {
+      observer = new MutationObserver((mutations) => {
       if (isRunning) return;
-      const view = document.getElementById('active-module-view');
-      if (!view || view.dataset.activeModule !== 'previsione_tartufi') return;
-      if (mutations.some((m) => m.addedNodes && m.addedNodes.length > 0)) scheduleRun();
+      const resultsEl = document.getElementById('truffle-forecast-results');
+      if (!resultsEl || resultsEl.offsetParent === null) return;
+      if (mutations.some((m) => (m.addedNodes && m.addedNodes.length > 0) || m.type === 'characterData')) {
+        scheduleRun();
+      }
     });
-    if (document.body) observer.observe(document.body, { childList: true, subtree: true });
+    if (document.body) observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
   }
 
   if (document.readyState === 'loading') {
