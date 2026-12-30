@@ -155,16 +155,34 @@
       'overflow-y:auto'
     ].join(';');
 
-    const legendHtml = GEO_LEGEND.map((item) => `
-      <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:7px;font-size:0.82rem;line-height:1.38;">
-        <span style="width:14px;height:14px;border-radius:4px;background:${item.color};flex-shrink:0;margin-top:2px;border:1px solid rgba(255,255,255,0.4);"></span>
-        <div>
-          <div style="font-weight:700;color:#f8fafc;">${item.title}</div>
-          <div style="color:#cbd5e1;">${item.desc}</div>
-        </div>
-      </div>
-    `).join('');
+    const spLow = spLabel.toLowerCase();
+    const legendHtml = GEO_LEGEND.map((item) => {
+      const isMatch = item.speciesKeys.some((k) => spLow.includes(k));
+      const badges = item.speciesList.map((spName) => {
+        const activeBadge = spLow.includes(spName.toLowerCase().split('/')[0].trim());
+        return `<span style="display:inline-block;padding:2px 7px;border-radius:999px;font-size:0.75rem;font-weight:700;margin:2px 4px 0 0;${
+          activeBadge
+            ? 'background:rgba(230,184,58,0.28);border:1px solid #e6b83a;color:#fde047;'
+            : 'background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.3);color:#e2e8f0;'
+        }">${activeBadge ? '★ ' : ''}${spName}</span>`;
+      }).join('');
 
+      return `
+        <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;padding:7px 8px;border-radius:8px;font-size:0.82rem;line-height:1.38;${
+          isMatch
+            ? 'background:rgba(212,175,55,0.12);border:1px solid rgba(212,175,55,0.45);'
+            : 'background:rgba(255,255,255,0.02);border:1px solid transparent;'
+        }">
+          <span style="width:14px;height:14px;border-radius:4px;background:${item.color};flex-shrink:0;margin-top:2px;border:1px solid rgba(255,255,255,0.4);"></span>
+          <div style="flex:1;">
+            <div style="font-weight:700;color:#f8fafc;">${item.title}</div>
+            <div style="color:#cbd5e1;margin-bottom:4px;">${item.desc}</div>
+            <div><span style="font-size:0.74rem;color:#94a3b8;margin-right:4px;">Specie adatte:</span>${badges}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    
     overlay.innerHTML = `
       <div style="background:#0f1f16;border:1px solid rgba(212,175,55,0.45);border-radius:14px;padding:12px;max-width:680px;width:100%;margin:auto;color:#f1f5f9;box-shadow:0 12px 32px rgba(0,0,0,0.6);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
