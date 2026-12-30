@@ -38,22 +38,30 @@
     {
       color: '#60a5fa',
       title: 'Azzurro / Blu — Calcari e Dolomie (roccia carbonatica)',
-      desc: 'Terreni calcarei chiari, drenanti e pietrosi. Ideali per Nero Pregiato, Scorzone Estivo e Uncinato.'
+      desc: 'Terreni calcarei chiari, drenanti e pietrosi (pH 7.4–8.5).',
+      speciesList: ['Nero Pregiato', 'Scorzone Estivo', 'Uncinato', 'Nero Brumale'],
+      speciesKeys: ['melanosporum', 'nero pregiato', 'aestivum', 'scorzone', 'uncinatum', 'uncinato', 'brumale']
     },
     {
       color: '#fbbf24',
       title: 'Giallo / Ocra — Depositi Alluvionali, Sabbie e Terrazzi Fluviali',
-      desc: 'Suoli soffici, sabbiosi o limosi di fondovalle e sponde. Ideali per Bianco Pregiato, Nero Liscio e Bianchetto.'
+      desc: 'Suoli soffici, sabbiosi o franco-limosi di fondovalle e sponde.',
+      speciesList: ['Bianco Pregiato', 'Nero Liscio', 'Bianchetto / Marzuolo'],
+      speciesKeys: ['magnatum', 'bianco pregiato', 'macrosporum', 'nero liscio', 'borchii', 'albidum', 'bianchetto', 'marzuolo']
     },
     {
       color: '#34d399',
       title: 'Verde / Oliva — Marne, Flysch e Calcari Marnosi',
-      desc: 'Suoli calcareo-argillosi freschi e fertili. Ottimi per Bianco Pregiato, Uncinato e Nero Brumale.'
+      desc: 'Suoli calcareo-argillosi freschi, porosi e fertili.',
+      speciesList: ['Bianco Pregiato', 'Uncinato', 'Nero Brumale', 'Brumale Moscato'],
+      speciesKeys: ['magnatum', 'bianco pregiato', 'uncinatum', 'uncinato', 'brumale', 'moschatum', 'moscato']
     },
     {
       color: '#f87171',
       title: 'Rosa / Rosso / Viola — Piroclastiti e Rocce Vulcaniche su Calcare',
-      desc: 'Suoli scuri, soffici e porosi tipici dell’Appennino campano. Ideali per Nero Ordinario (Bagnolese) e Uncinato.'
+      desc: 'Suoli scuri, andosolici, soffici e ricchi di humus (tipici dell’Appennino campano).',
+      speciesList: ['Nero Ordinario / Bagnolese', 'Uncinato', 'Nero Brumale'],
+      speciesKeys: ['mesentericum', 'bagnol', 'nero ordinario', 'uncinatum', 'uncinato', 'brumale']
     }
   ];
 
