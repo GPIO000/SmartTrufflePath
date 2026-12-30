@@ -601,9 +601,9 @@
       const mapEl = document.getElementById('st-geology-leaflet-box');
       activeMap = window.L.map(mapEl, { zoomControl: true }).setView([target.lat, target.lon], target.zoom);
 
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 18,
-        attribution: '&copy; OpenStreetMap'
+      window.L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        maxZoom: 17,
+        attribution: '&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'
       }).addTo(activeMap);
 
       const ispraLayer = createCachedIspraLayer(0.72).addTo(activeMap);
