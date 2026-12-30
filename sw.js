@@ -33,6 +33,7 @@ const LOCAL_ASSETS = [
   './js/forecast-truffle-poi-filter.js',
   './js/forecast-ecology-altitude-ext.js',
   './js/forecast-soil-guide.js',
+  './js/forecast-geology-map.js',
   './js/poi-altitude-manager.js',
   './js/app.js',
   './js/storage-sync.js',
