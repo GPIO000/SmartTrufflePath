@@ -1,7 +1,16 @@
 /**
  * SmartTrufflePath - Modulo Mappa Geologica ISPRA 1:100.000 (Offline-First)
- * File: js/forecast-geology-map.js
- * Passo 1: Legenda litologica, pedologica e tartufigena completa per tutti i colori ISPRA 100K
+ * File: js/forecast-geology-map.js (da copiare anche in public/js/forecast-geology-map.js)
+ *
+ * Caratteristiche:
+ * - Base cartografica OpenTopoMap (`https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png`)
+ *   con curva di livello, quote altimetriche e rilievi, caricata prioritariamente
+ *   dalla cache offline `smarttruffle-map-offline`.
+ * - Sovrapposizione geologica ISPRA 1:100.000 cache-first (`smarttruffle-map-offline`)
+ *   con tutti i livelli di zoom (6–18) e `maxNativeZoom` anti-tessere bianche.
+ * - Header dedicato con specie attiva, controlli Parchi/Confini locali (./limits_IT_regions.geojson.txt
+ *   e ./parchi.geojson), Legenda Terreni & Specie Vocate con download regioni e nota ecotoni
+ *   per il Bianco Pregiato, più slider opacità geologia.
  */
 
 (function () {
@@ -11,44 +20,8 @@
   const CACHED_REGIONS_STORAGE_KEY = 'smarttruffle_geology_cached_regions';
   const ISPRA_WMS_URL = 'https://sinacloud.isprambiente.it/arcgisgeo/services/geo/SGI_ISPRA_geologia100K/MapServer/WMSServer';
   const ISPRA_LAYERS = '0';
-
-  const REAL_CONFINI_PATHS = [
-    './limits_IT_regions.geojson.txt',
-    './limits_IT_regions.geojson',
-    './data/limits_IT_regions.geojson.txt',
-    './data/limits_IT_regions.geojson',
-    './data/confini_regionali.geojson'
-  ];
-
-  const REAL_PARCHI_PATHS = [
-    './parchi.geojson',
-    './parchi.geojson.txt',
-    './data/parchi.geojson',
-    './data/parchi_italia.geojson'
-  ];
-
-  const REGION_LABELS = {
-    abruzzo: 'Abruzzo',
-    basilicata: 'Basilicata',
-    calabria: 'Calabria',
-    campania: 'Campania',
-    emilia_romagna: 'Emilia-Romagna',
-    friuli_venezia_giulia: 'Friuli-Venezia Giulia',
-    lazio: 'Lazio',
-    liguria: 'Liguria',
-    lombardia: 'Lombardia',
-    marche: 'Marche',
-    molise: 'Molise',
-    piemonte: 'Piemonte',
-    puglia: 'Puglia',
-    sardegna: 'Sardegna',
-    sicilia: 'Sicilia',
-    toscana: 'Toscana',
-    trentino_alto_adige: 'Trentino-Alto Adige',
-    umbria: 'Umbria',
-    valle_daosta: "Valle d'Aosta",
-    veneto: 'Veneto'
-  };
+  const OPENTOPO_URL_TEMPLATE = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
+  const OPENTOPO_SUBDOMAINS = ['a', 'b', 'c'];
 
   // Bounding Box geografici [minLat, minLng, maxLat, maxLng] per le regioni italiane
   const ITALIAN_REGIONS_BBOX = {
@@ -74,71 +47,100 @@
     veneto: [44.79, 10.62, 46.68, 13.10]
   };
 
-  // Classi litologiche, pedologiche e tartufigene complete della Carta Geologica ISPRA 1:100.000
-  const ISPRA_LEGEND_ITEMS = [
+  const REGION_LABELS = {
+    abruzzo: 'Abruzzo',
+    basilicata: 'Basilicata',
+    calabria: 'Calabria',
+    campania: 'Campania',
+    emilia_romagna: 'Emilia-Romagna',
+    friuli_venezia_giulia: 'Friuli-Venezia Giulia',
+    lazio: 'Lazio',
+    liguria: 'Liguria',
+    lombardia: 'Lombardia',
+    marche: 'Marche',
+    molise: 'Molise',
+    piemonte: 'Piemonte',
+    puglia: 'Puglia',
+    sardegna: 'Sardegna',
+    sicilia: 'Sicilia',
+    toscana: 'Toscana',
+    trentino_alto_adige: 'Trentino-Alto Adige',
+    umbria: 'Umbria',
+    valle_daosta: "Valle d'Aosta",
+    veneto: 'Veneto'
+  };
+
+  // Legenda litostratigrafica e pedologica completa ISPRA 1:100.000
+  const GEOLOGY_LEGEND_ITEMS = [
     {
-      color: '#60a5fa',
-      pattern: 'solid',
-      title: 'Azzurro / Blu — Calcari, Calcari Marnosi e Dolomie (Mesozoico)',
-      lithology: 'Rocce carbonatiche compatte o stratificate delle dorsali appenniniche e prealpine.',
-      soil: 'Tessitura franco-pietrosa con scheletro calcareo abbondante, drenaggio rapido, suolo calcareo alcalino (pH 7.5–8.5).',
-      species: ['★ Nero Pregiato', '★ Scorzone Estivo', 'Uncinato', 'Nero Brumale']
+      title: 'Verde Chiaro / Verde Brillante — Marne, Argille Marnose e Flysch',
+      swatchBg: '#86efac',
+      dotted: false,
+      lithology: 'Alternanze marnoso-arenacee, argille marnose calcaree e formazioni flischioidi.',
+      soil: 'Suolo fresco, soffice, ben strutturato con ottima ritenzione idrica estiva. pH 7.5–8.2.',
+      species: [
+        { name: 'Bianco Pregiato', star: true },
+        { name: 'Uncinato', star: true },
+        { name: 'Nero Brumale', star: false }
+      ]
     },
     {
-      color: '#4ade80',
-      pattern: 'solid',
-      title: 'Verde Chiaro / Brillante — Formazioni Flischioidi, Marne e Argille Calcaree',
-      lithology: 'Alternanze mioceniche di marne calcaree, argille marnose e livelli arenacei di fondovalle e bassa collina.',
-      soil: 'Suolo fresco, soffice e ben aerato con elevata ritenzione idrica estiva e reazione sub-alcalina (pH 7.5–8.1).',
-      species: ['★ Bianco Pregiato', '★ Uncinato', 'Nero Brumale']
+      title: 'Giallo / Ocra / Puntinato — Depositi Alluvionali, Sabbie e Terrazzi',
+      swatchBg: '#fde047',
+      dotted: true,
+      lithology: 'Alluvioni recenti e terrazzate, sabbie limose, ghiaie fluviali e colluvi di fondovalle.',
+      soil: 'Molto poroso, soffice e aerato lungo impluvi e corsi d’acqua. pH 7.2–8.0.',
+      species: [
+        { name: 'Bianco Pregiato', star: true },
+        { name: 'Bianchetto', star: true },
+        { name: 'Nero Liscio', star: false }
+      ]
     },
     {
-      color: '#a16207',
-      pattern: 'dotted',
-      title: 'Marrone / Nocciola Puntinato — Detriti di Falda, Versante e Conoidi Calcarei',
-      lithology: 'Accumuli quaternari di brecce sciolte, pietrisco spigoloso e ghiaie staccati dalle pareti carbonatiche.',
-      soil: 'Terreno molto sciolto, ricco di scheletro pietroso, estremamente drenante e caldo, con pH calcareo (7.5–8.3).',
-      species: ['★ Scorzone Estivo', 'Nero Pregiato (versanti caldi)', 'Nero Liscio']
+      title: 'Marrone / Nocciola Puntinato — Detriti di Falda e Versante Calcarei',
+      swatchBg: '#a16207',
+      dotted: true,
+      lithology: 'Detriti calcarei e calcareo-dolomitici di versante, brecce sciolte e conoidi.',
+      soil: 'Drenante e pietroso sui versanti; lungo i fossi e nei margini di contatto con alluvioni/marne trattiene freschezza ideale anche per il Bianco Pregiato. pH 7.6–8.3.',
+      species: [
+        { name: 'Scorzone Estivo', star: true },
+        { name: 'Nero Pregiato', star: true },
+        { name: 'Bianco Pregiato (margini/fossi)', star: false }
+      ]
     },
     {
-      color: '#facc15',
-      pattern: 'dotted',
-      title: 'Giallo / Ocra / Crema — Depositi Alluvionali, Sabbie e Terrazzi Fluviali',
-      lithology: 'Sedimenti fluviali recenti e terrazzati (sabbie, limi calcarei e ghiaie fini) lungo corsi d’acqua e piane.',
-      soil: 'Tessitura sabbioso-limosa soffice, permeabile e ben ossigenata con falda freatica vicina (pH 7.3–8.0).',
-      species: ['★ Bianco Pregiato', '★ Bianchetto (Marzuolo)', 'Scorzone Estivo']
+      title: 'Azzurro / Blu — Calcari e Dolomie Mesozoiche',
+      swatchBg: '#7dd3fc',
+      dotted: false,
+      lithology: 'Calcari compatti, calcari oolitici e dolomie stratificate dei massicci appenninici.',
+      soil: 'Suolo sottile, ricco di scheletro carbonatico, caldo e asciutto. pH 7.8–8.4.',
+      species: [
+        { name: 'Nero Pregiato', star: true },
+        { name: 'Scorzone Estivo', star: true },
+        { name: 'Nero Ordinario', star: false }
+      ]
     },
     {
-      color: '#78350f',
-      pattern: 'solid',
-      title: 'Marrone Scuro / Senape — Arenarie, Molasse e Conglomerati Cementati',
-      lithology: 'Rocce clastiche stratificate a cemento calcareo o siliceo dei rilievi collinari e montani.',
-      soil: 'Suolo franco-sabbioso di medio impasto, buona aerazione e drenaggio moderato, pH neutro o sub-alcalino (6.9–7.7).',
-      species: ['Scorzone Estivo', 'Uncinato', 'Bianchetto (su sabbie)']
+      title: 'Viola / Fucsia / Rosa — Depositi Piroclastici, Tufi e Ignimbriti',
+      swatchBg: '#f472b6',
+      dotted: false,
+      lithology: 'Tufi vulcanici, pozzolane, cineriti e ignimbriti campano-laziali.',
+      soil: 'Sciolto, leggero, molto permeabile e ricco di potassio/silice. pH 6.4–7.3.',
+      species: [
+        { name: 'Bianchetto', star: true },
+        { name: 'Scorzone Estivo', star: false }
+      ]
     },
     {
-      color: '#e879f9',
-      pattern: 'solid',
-      title: 'Viola / Fucsia / Rosa — Tufi, Ignimbriti e Depositi Piroclastici',
-      lithology: 'Prodotti vulcanici esplosivi (ceneri, pomici e tufi litoidi) tipici delle fasce vulcaniche laziali e campane.',
-      soil: 'Suolo sciolto, poroso, ricco di potassio e fosforo, a reazione sub-acida o neutra (pH 6.2–7.2).',
-      species: ['Scorzone Estivo', 'Nero Brumale', 'Bianchetto']
-    },
-    {
-      color: '#fb923c',
-      pattern: 'solid',
-      title: 'Arancio — Brecce Antiche, Travertini e Depositi Continentali Cementati',
-      lithology: 'Placche di travertino poroso e brecce di versante antiche del Pleistocene.',
-      soil: 'Suolo molto calcareo, fessurato e drenante, ricco di carbonato di calcio attivo (pH 7.6–8.4).',
-      species: ['★ Nero Pregiato', 'Scorzone Estivo', 'Nero Brumale']
-    },
-    {
-      color: '#f87171',
-      pattern: 'solid',
-      title: 'Rosso / Rosso Mattone — Lave, Basalti e Rocce Magmatiche/Cristalline',
-      lithology: 'Colate laviche compatte, basalti, graniti o rocce metamorfiche intrusive.',
-      soil: 'Suolo sottile o argilloso-siliceo compatto, povero di calcare libero, spesso sub-acido (pH 5.5–6.7).',
-      species: ['Scorzone Estivo (solo su tasche alterate)']
+      title: 'Arancio / Rosso Mattone — Arenarie Quarzo-Feldspatiche e Argille Varicolori',
+      swatchBg: '#fb923c',
+      dotted: false,
+      lithology: 'Arenarie quarzose, conglomerati poligenici e argille scagliose/varicolori.',
+      soil: 'Da sabbioso-acido (arenarie) a pesante e poco aerato (argille). pH 6.2–7.5.',
+      species: [
+        { name: 'Uncinato', star: false },
+        { name: 'Bianchetto', star: false }
+      ]
     }
   ];
 
@@ -149,13 +151,9 @@
   let confiniLayer = null;
   let isParchiVisible = false;
   let isConfiniVisible = false;
-  let isLegendVisible = false;
-  let currentOpacity = 0.72;
+  let currentOpacity = 0.75;
   let isDownloadingRegions = false;
 
-  /**
-   * Normalizza gli ID regione
-   */
   function normalizeRegionId(rawId) {
     if (!rawId) return '';
     return String(rawId)
@@ -165,23 +163,17 @@
       .replace(/[\s-]+/g, '_');
   }
 
-  /**
-   * Recupera l'elenco delle regioni già salvate in localStorage
-   */
   function getSavedCachedRegions() {
     try {
       const raw = localStorage.getItem(CACHED_REGIONS_STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
-      // Errore di parsing localStorage: ritorna array vuoto
+      // Errore lettura localStorage
       return [];
     }
   }
 
-  /**
-   * Aggiorna l'elenco delle regioni scaricate in localStorage
-   */
   function addSavedCachedRegion(regionId) {
     const current = getSavedCachedRegions();
     if (!current.includes(regionId)) {
@@ -189,45 +181,11 @@
       try {
         localStorage.setItem(CACHED_REGIONS_STORAGE_KEY, JSON.stringify(current));
       } catch {
-        // Ignora errori di quota storage piena
+        // Ignora errore quota storage
       }
     }
   }
 
-  /**
-   * Rileva la regione corrente in base alle coordinate [lat, lng]
-   */
-  function detectRegionFromCoords(lat, lng) {
-    const keys = Object.keys(ITALIAN_REGIONS_BBOX);
-    for (let i = 0; i < keys.length; i += 1) {
-      const regId = keys[i];
-      const [minLat, minLng, maxLat, maxLng] = ITALIAN_REGIONS_BBOX[regId];
-      if (lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng) {
-        return regId;
-      }
-    }
-    return 'campania';
-  }
-
-  /**
-   * Legge la specie selezionata nel modulo Previsioni per mostrarla nell'header
-   */
-  function getActiveSpeciesLabel() {
-    const sel = document.querySelector(
-      'select[name*="specie"], select[id*="specie"], [data-species-select]'
-    );
-    if (sel && sel.options && sel.selectedIndex >= 0) {
-      return sel.options[sel.selectedIndex].text.trim();
-    }
-    if (window.selectedTruffleSpecies) {
-      return String(window.selectedTruffleSpecies);
-    }
-    return 'Tuber magnatum Pico (Tartufo Bianco Pregiato)';
-  }
-
-  /**
-   * Conversione coordinate WGS84 -> Web Mercator EPSG:3857
-   */
   function latLngToMercator(lat, lng) {
     const x = (lng * 20037508.34) / 180;
     let y = Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) / (Math.PI / 180);
@@ -235,9 +193,6 @@
     return { x, y };
   }
 
-  /**
-   * Calcola indici tile XYZ per un dato zoom
-   */
   function latLngToTile(lat, lng, zoom) {
     const n = Math.pow(2, zoom);
     const x = Math.floor(((lng + 180) / 360) * n);
@@ -248,9 +203,6 @@
     return { x, y };
   }
 
-  /**
-   * Calcola il bounding box EPSG:3857 per una specifica tile XYZ
-   */
   function tileToMercatorBbox(x, y, z) {
     const n = Math.pow(2, z);
     const minLng = (x / n) * 360 - 180;
@@ -267,9 +219,6 @@
     return `${minM.x},${minM.y},${maxM.x},${maxM.y}`;
   }
 
-  /**
-   * Costruisce l'URL WMS ISPRA identico a quello richiesto dal TileLayer
-   */
   function buildIspraWmsUrl(bbox3857) {
     const params = new URLSearchParams({
       service: 'WMS',
@@ -287,9 +236,6 @@
     return `${ISPRA_WMS_URL}?${params.toString()}`;
   }
 
-  /**
-   * Mostra o aggiorna il banner di avanzamento download offline
-   */
   function updateSyncBanner(text, isError) {
     let banner = document.getElementById('st-geology-offline-sync-banner');
     if (!banner) {
@@ -297,25 +243,25 @@
       banner.id = 'st-geology-offline-sync-banner';
       banner.style.cssText = [
         'position: fixed',
-        'bottom: 72px',
+        'bottom: 16px',
         'left: 50%',
         'transform: translateX(-50%)',
-        'z-index: 99999',
-        'background: #141b14',
+        'z-index: 100001',
+        'background: #1e293b',
         'color: #f8fafc',
-        'padding: 10px 18px',
+        'padding: 12px 20px',
         'border-radius: 10px',
-        'box-shadow: 0 10px 25px rgba(0,0,0,0.55)',
+        'box-shadow: 0 10px 25px rgba(0,0,0,0.45)',
         'font-family: system-ui, -apple-system, sans-serif',
-        'font-size: 13px',
+        'font-size: 13.5px',
         'font-weight: 600',
-        'border: 1px solid #3f6212',
+        'border: 1px solid #334155',
         'max-width: 90vw',
         'text-align: center'
       ].join(';');
       document.body.appendChild(banner);
     }
-    banner.style.borderColor = isError ? '#ef4444' : '#4ade80';
+    banner.style.borderColor = isError ? '#ef4444' : '#10b981';
     banner.textContent = text;
     banner.style.display = 'block';
   }
@@ -329,9 +275,6 @@
     }, delayMs || 3500);
   }
 
-  /**
-   * Genera la lista di URL WMS ISPRA per una regione nei livelli di zoom 10-12
-   */
   function generateRegionTileUrls(regionId) {
     const bbox = ITALIAN_REGIONS_BBOX[regionId];
     if (!bbox) return [];
@@ -350,36 +293,10 @@
         }
       }
     }
-
     return urls;
   }
 
-  /**
-   * Aggiorna lo stato visuale nella legenda dopo il download
-   */
-  function refreshLegendOfflineStatus(regionId) {
-    const statusBox = document.getElementById('st-legend-offline-status');
-    const actionBtn = document.getElementById('st-legend-download-region-btn');
-    if (!statusBox || !actionBtn) return;
-
-    const regName = REGION_LABELS[regionId] || regionId;
-    const isCached = getSavedCachedRegions().includes(regionId);
-
-    if (isCached) {
-      statusBox.textContent = `✓ Geologia ${regName} offline (Zoom 10–12)`;
-      statusBox.style.color = '#4ade80';
-      actionBtn.textContent = `Aggiorna ${regName} offline`;
-    } else {
-      statusBox.textContent = `Geologia ${regName} non ancora scaricata`;
-      statusBox.style.color = '#fbbf24';
-      actionBtn.textContent = `Scarica ${regName} offline`;
-    }
-  }
-
-  /**
-   * Scarica in sequenza le tessere WMS ISPRA nella cache 'smarttruffle-map-offline'
-   */
-  async function downloadRegionsGeologiaOffline(regionIds, forceRefresh) {
+  async function downloadRegionsGeologiaOffline(regionIds) {
     if (isDownloadingRegions) return;
     if (!('caches' in window)) {
       updateSyncBanner('Cache API non supportata su questo browser.', true);
@@ -404,13 +321,13 @@
 
       for (let rIdx = 0; rIdx < validRegions.length; rIdx += 1) {
         const regId = validRegions[rIdx];
-        const regLabel = REGION_LABELS[regId] || regId.replace(/_/g, ' ');
+        const regLabel = REGION_LABELS[regId] || regId.replace(/_/g, ' ').toUpperCase();
         const urls = generateRegionTileUrls(regId);
         let downloadedCount = 0;
 
         for (let i = 0; i < urls.length; i += 1) {
           const tileUrl = urls[i];
-          const existing = forceRefresh ? null : await cache.match(tileUrl);
+          const existing = await cache.match(tileUrl);
 
           if (!existing) {
             try {
@@ -419,30 +336,29 @@
                 await cache.put(tileUrl, response.clone());
               }
             } catch {
-              // Ignora singola tessera fallita e continua con la sequenza
+              // Ignora singola tessera fallita e continua
             }
           }
 
           downloadedCount += 1;
-          if (downloadedCount % 5 === 0 || downloadedCount === urls.length) {
+          if (downloadedCount % 6 === 0 || downloadedCount === urls.length) {
             const pct = Math.round((downloadedCount / urls.length) * 100);
             updateSyncBanner(
-              `Geologia ISPRA [${rIdx + 1}/${validRegions.length}] ${regLabel}: ${pct}% (${downloadedCount}/${urls.length})`,
+              `Geologia ISPRA [${rIdx + 1}/${validRegions.length}] ${regLabel}: ${pct}% (${downloadedCount}/${urls.length} tessere)`,
               false
             );
           }
         }
 
         addSavedCachedRegion(regId);
-        refreshLegendOfflineStatus(regId);
       }
 
       updateSyncBanner(
         `Download completato per ${validRegions.length} region${validRegions.length === 1 ? 'e' : 'i'}. Dati pronti offline.`,
         false
       );
+      refreshLegendOfflineStatus();
     } catch {
-      // Errore generale durante il salvataggio delle mappe offline
       updateSyncBanner('Errore durante il salvataggio delle mappe geologiche offline.', true);
     } finally {
       isDownloadingRegions = false;
@@ -450,9 +366,6 @@
     }
   }
 
-  /**
-   * Legge le regioni selezionate dalle checkbox o dal fallback in localStorage
-   */
   function getSelectedRegionsForDownload() {
     const checkboxes = document.querySelectorAll('.offline-region-cb:checked');
     const selected = [];
@@ -475,7 +388,6 @@
       if (Array.isArray(parsed)) return parsed;
       if (typeof parsed === 'string') return parsed.split(',').map((s) => s.trim());
     } catch {
-      // Fallback stringa separata da virgola se JSON.parse fallisce
       const rawStr = localStorage.getItem('offline_regioni_preferite') || '';
       return rawStr
         .split(',')
@@ -486,9 +398,6 @@
     return [];
   }
 
-  /**
-   * Intercettazione globale click per il modulo Mappa Offline e pulsanti apertura mappa
-   */
   function bindOfflineDownloadInterceptor() {
     document.addEventListener(
       'click',
@@ -496,20 +405,8 @@
         const btn = event.target.closest('button, [data-action]');
         if (!btn) return;
 
-        const action = btn.dataset.action || '';
+        const isActionMatch = btn.dataset.action === 'scaricaRegioniOffline';
         const btnText = (btn.textContent || '').trim().toLowerCase();
-
-        if (
-          btn.id === 'st-open-geology-map-btn' ||
-          action === 'apriMappaGeologica' ||
-          action === 'openGeologyMap'
-        ) {
-          event.preventDefault();
-          openGeologyMapModal();
-          return;
-        }
-
-        const isActionMatch = action === 'scaricaRegioniOffline';
         const isTextMatch = btnText.includes('scarica regioni selezionate');
 
         if (!isActionMatch && !isTextMatch) return;
@@ -521,18 +418,15 @@
 
         const regionsToDownload = getSelectedRegionsForDownload();
         if (regionsToDownload.length > 0) {
-          downloadRegionsGeologiaOffline(regionsToDownload, false);
+          downloadRegionsGeologiaOffline(regionsToDownload);
         }
       },
       true
     );
   }
 
-  /**
-   * Risolve le coordinate target in base a POI selezionato o GPS reale
-   */
   function resolveTargetCoords() {
-    const defaultCoords = { lat: 41.0732, lng: 14.3328, source: 'default', label: 'Area Ricerca' };
+    const defaultCoords = { lat: 41.0732, lng: 14.3328, source: 'default', label: 'Posizione' };
 
     const selector =
       document.querySelector('[data-poi-select], #forecast-poi-select, #geology-poi-select') ||
@@ -544,7 +438,6 @@
       localStorage.getItem('selected_target_poi') ||
       'current_gps';
 
-    // 1. Tartufaia specifica (poi_X)
     if (String(selectedValue).startsWith('poi_')) {
       try {
         const rawPoiList = localStorage.getItem('poi_list');
@@ -563,15 +456,14 @@
             lat: Number(found.lat),
             lng: Number(found.lng),
             source: 'poi',
-            label: found.name || found.nome || `Tartufaia #${targetId}`
+            label: found.note || found.name || found.nome || `Tartufaia #${targetId}`
           };
         }
       } catch {
-        // Fallback se poi_list non è leggibile
+        // Fallback se poi_list non leggibile
       }
     }
 
-    // 2. Posizione GPS salvata (current_gps)
     try {
       const rawGps = localStorage.getItem('gps_last_known_position');
       if (rawGps) {
@@ -585,7 +477,7 @@
             lat: Number(parsedGps.lat),
             lng: Number(parsedGps.lng),
             source: 'current_gps',
-            label: 'Posizione GPS'
+            label: 'Posizione'
           };
         }
       }
@@ -596,21 +488,18 @@
     return defaultCoords;
   }
 
-  /**
-   * Aggiorna posizione mappa e marker con la posizione GPS live dal dispositivo
-   */
-  function syncLiveGpsPosition(showFeedback) {
-    if (!('geolocation' in navigator)) {
-      if (showFeedback) {
-        updateSyncBanner('GPS non disponibile su questo dispositivo.', true);
-        hideSyncBanner(2500);
-      }
-      return;
+  function getActiveSpeciesLabel() {
+    const speciesSelect = document.querySelector(
+      '#forecast-species-select, [data-species-select], select[name="species"], select[name="specie"]'
+    );
+    if (speciesSelect && speciesSelect.selectedOptions && speciesSelect.selectedOptions[0]) {
+      return speciesSelect.selectedOptions[0].textContent.trim();
     }
+    return localStorage.getItem('selected_truffle_species') || 'Tuber magnatum Pico (Bianco Pregiato)';
+  }
 
-    if (showFeedback) {
-      updateSyncBanner('Ricerca posizione GPS in corso...', false);
-    }
+  function syncLiveGpsPosition() {
+    if (!('geolocation' in navigator)) return;
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -633,16 +522,9 @@
           targetMarker.setLatLng([lat, lng]);
           targetMarker.setPopupContent('Posizione GPS Live');
         }
-        if (showFeedback) {
-          updateSyncBanner('Mappa centrata sulla posizione GPS.', false);
-          hideSyncBanner(2000);
-        }
       },
       () => {
-        if (showFeedback) {
-          updateSyncBanner('Impossibile ottenere il segnale GPS.', true);
-          hideSyncBanner(2500);
-        }
+        // Permesso negato o timeout GPS: mantiene l'ultima posizione nota
       },
       {
         enableHighAccuracy: true,
@@ -653,10 +535,99 @@
   }
 
   /**
-   * Crea un TileLayer Leaflet con tutti gli zoom disponibili e cache-first offline
+   * Crea il base layer OpenTopoMap con curve di livello e quote, leggendo
+   * prioritariamente dalla cache offline `smarttruffle-map-offline`
+   */
+  function createCachedTopoBaseLayer() {
+    const L = window.L;
+
+    const CachedOpenTopoLayer = L.TileLayer.extend({
+      createTile: function (coords, done) {
+        const tile = document.createElement('img');
+        tile.alt = '';
+        tile.setAttribute('role', 'presentation');
+        tile.crossOrigin = 'anonymous';
+
+        const sub = OPENTOPO_SUBDOMAINS[Math.abs(coords.x + coords.y) % OPENTOPO_SUBDOMAINS.length];
+        const primaryUrl = OPENTOPO_URL_TEMPLATE
+          .replace('{s}', sub)
+          .replace('{z}', String(coords.z))
+          .replace('{x}', String(coords.x))
+          .replace('{y}', String(coords.y));
+
+        const candidateUrls = [
+          primaryUrl,
+          OPENTOPO_URL_TEMPLATE.replace('{s}', 'a').replace('{z}', String(coords.z)).replace('{x}', String(coords.x)).replace('{y}', String(coords.y)),
+          OPENTOPO_URL_TEMPLATE.replace('{s}', 'b').replace('{z}', String(coords.z)).replace('{x}', String(coords.x)).replace('{y}', String(coords.y)),
+          OPENTOPO_URL_TEMPLATE.replace('{s}', 'c').replace('{z}', String(coords.z)).replace('{x}', String(coords.x)).replace('{y}', String(coords.y))
+        ];
+
+        const loadFromNetwork = () => {
+          tile.onload = () => done(null, tile);
+          tile.onerror = (err) => done(err, tile);
+          tile.src = primaryUrl;
+        };
+
+        if (!('caches' in window)) {
+          loadFromNetwork();
+          return tile;
+        }
+
+        caches
+          .open(GEOLOGY_CACHE_NAME)
+          .then(async (cache) => {
+            for (let i = 0; i < candidateUrls.length; i += 1) {
+              const hit = await cache.match(candidateUrls[i], { ignoreSearch: true });
+              if (hit) return hit;
+            }
+            return null;
+          })
+          .then((cachedResponse) => {
+            if (cachedResponse) {
+              return cachedResponse.blob().then((blob) => {
+                const objectUrl = URL.createObjectURL(blob);
+                tile.onload = () => {
+                  URL.revokeObjectURL(objectUrl);
+                  done(null, tile);
+                };
+                tile.onerror = (err) => {
+                  URL.revokeObjectURL(objectUrl);
+                  done(err, tile);
+                };
+                tile.src = objectUrl;
+              });
+            }
+            loadFromNetwork();
+            return null;
+          })
+          .catch(() => {
+            // Fallback su rete se Cache API non disponibile
+            loadFromNetwork();
+          });
+
+        return tile;
+      }
+    });
+
+    return new CachedOpenTopoLayer('', {
+      tileSize: 256,
+      maxZoom: 18,
+      minZoom: 6,
+      maxNativeZoom: 15,
+      updateWhenIdle: false,
+      updateWhenZooming: false,
+      keepBuffer: 4,
+      attribution: ''
+    });
+  }
+
+  /**
+   * Crea il layer geologico ISPRA 1:100.000 ottimizzato con lettura prioritaria
+   * dalla cache `smarttruffle-map-offline`
    */
   function createCachedIspraLayer(opacity) {
     const L = window.L;
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
     const CachedIspraWmsLayer = L.TileLayer.extend({
       createTile: function (coords, done) {
@@ -701,7 +672,7 @@
             return null;
           })
           .catch(() => {
-            // Fallback su rete se l'accesso alla Cache API fallisce
+            // Fallback su rete se Cache API non risponde
             loadFromNetwork();
           });
 
@@ -709,74 +680,53 @@
       }
     });
 
-    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-
     return new CachedIspraWmsLayer('', {
       opacity: typeof opacity === 'number' ? opacity : currentOpacity,
       tileSize: 256,
       updateWhenIdle: false,
       updateWhenZooming: false,
       keepBuffer: 4,
-      minZoom: 6,
       maxZoom: 18,
+      minZoom: 6,
       maxNativeZoom: isOffline ? 12 : 13
     });
   }
 
   /**
-   * Carica i file GeoJSON reali dai percorsi locali del progetto
+   * Cerca dati GeoJSON solo localmente (window.*, ./limits_IT_regions.geojson.txt, ./parchi.geojson, ./data/)
    */
-  async function loadProjectGeoJson(windowKeys, candidatePaths) {
+  async function loadLocalGeoJson(windowKeys, localPaths) {
     for (let i = 0; i < windowKeys.length; i += 1) {
       const key = windowKeys[i];
-      if (window[key] && typeof window[key] === 'object' && window[key].features) {
+      if (window[key] && typeof window[key] === 'object') {
         return window[key];
       }
     }
 
-    for (let p = 0; p < candidatePaths.length; p += 1) {
-      const path = candidatePaths[p];
+    for (let p = 0; p < localPaths.length; p += 1) {
+      const path = localPaths[p];
+      if (path.startsWith('http://') || path.startsWith('https://')) continue;
+
       try {
-        const response = await fetch(path);
-        if (response && response.ok) {
-          const data = await response.json();
-          if (data && data.features) {
-            return data;
-          }
+        const resp = await fetch(path);
+        if (resp && resp.ok) {
+          const text = await resp.text();
+          return JSON.parse(text);
         }
       } catch {
-        // Percorso non trovato, prova il successivo
+        // File locale non trovato su questo percorso, prova il successivo
       }
     }
 
     return null;
   }
 
-  /**
-   * Stile ufficiale EUAP per Parchi Nazionali (PNZ) e Regionali (PNR)
-   */
-  function getStileParco(feature) {
-    const tipo = (feature && feature.properties && feature.properties.tipo ? feature.properties.tipo : '').toUpperCase();
-    const isNazionale = tipo === 'PNZ';
-    return {
-      color: isNazionale ? '#15803d' : '#16a34a',
-      weight: isNazionale ? 2.5 : 1.8,
-      opacity: 0.9,
-      dashArray: isNazionale ? null : '5, 5',
-      fillColor: isNazionale ? '#22c55e' : '#4ade80',
-      fillOpacity: isNazionale ? 0.22 : 0.14
-    };
-  }
-
-  /**
-   * Attiva/Disattiva il layer reale Confini Regionali (./limits_IT_regions.geojson.txt)
-   */
   async function toggleConfiniLayer(btnElement) {
     const L = window.L;
     if (!mapInstance || !L) return;
 
     isConfiniVisible = !isConfiniVisible;
-    btnElement.innerHTML = `<span class="st-ico">🗺️</span> Confini: ${isConfiniVisible ? 'ON' : 'OFF'}`;
+    btnElement.innerHTML = `🗺️ Confini: ${isConfiniVisible ? 'ON' : 'OFF'}`;
     btnElement.classList.toggle('active', isConfiniVisible);
 
     if (!isConfiniVisible) {
@@ -787,44 +737,48 @@
     }
 
     if (!confiniLayer) {
-      const geoData = await loadProjectGeoJson(
+      const geoData = await loadLocalGeoJson(
         ['CONFINI_REGIONALI_GEOJSON', 'REGIONI_ITALIA_GEOJSON', 'ITALY_REGIONS_GEOJSON'],
-        REAL_CONFINI_PATHS
+        [
+          './limits_IT_regions.geojson.txt',
+          './limits_IT_regions.geojson',
+          './data/limits_IT_regions.geojson.txt',
+          './data/limits_IT_regions.geojson',
+          './data/confini_regionali.geojson',
+          './data/regioni_italia.geojson',
+          './data/regioni.geojson'
+        ]
       );
 
       if (!geoData) {
         isConfiniVisible = false;
-        btnElement.innerHTML = '<span class="st-ico">🗺️</span> Confini: OFF';
+        btnElement.innerHTML = '🗺️ Confini: OFF';
         btnElement.classList.remove('active');
-        updateSyncBanner('File confini (limits_IT_regions.geojson.txt) non trovato.', true);
-        hideSyncBanner(3500);
+        updateSyncBanner('File locale limits_IT_regions.geojson non trovato.', true);
+        hideSyncBanner(3000);
         return;
       }
 
       confiniLayer = L.geoJSON(geoData, {
-        interactive: false,
         style: {
           color: '#ef4444',
-          weight: 2.5,
-          opacity: 0.9,
+          weight: 2.2,
           dashArray: '6, 6',
           fillOpacity: 0
-        }
+        },
+        interactive: false
       });
     }
 
     confiniLayer.addTo(mapInstance);
   }
 
-  /**
-   * Attiva/Disattiva il layer reale Aree Protette / Parchi (./parchi.geojson)
-   */
   async function toggleParchiLayer(btnElement) {
     const L = window.L;
     if (!mapInstance || !L) return;
 
     isParchiVisible = !isParchiVisible;
-    btnElement.innerHTML = `<span class="st-ico">🌲</span> Parchi: ${isParchiVisible ? 'ON' : 'OFF'}`;
+    btnElement.innerHTML = `🌲 Parchi: ${isParchiVisible ? 'ON' : 'OFF'}`;
     btnElement.classList.toggle('active', isParchiVisible);
 
     if (!isParchiVisible) {
@@ -835,37 +789,42 @@
     }
 
     if (!parchiLayer) {
-      const geoData = await loadProjectGeoJson(
+      const geoData = await loadLocalGeoJson(
         ['PARCHI_ITALIA_GEOJSON', 'AREE_PROTETTE_GEOJSON', 'PARCHI_GEOJSON'],
-        REAL_PARCHI_PATHS
+        [
+          './parchi.geojson',
+          './data/parchi.geojson',
+          './data/parchi_italia.geojson',
+          './data/aree_protette.geojson',
+          './data/euap_parchi.geojson'
+        ]
       );
 
       if (!geoData) {
         isParchiVisible = false;
-        btnElement.innerHTML = '<span class="st-ico">🌲</span> Parchi: OFF';
+        btnElement.innerHTML = '🌲 Parchi: OFF';
         btnElement.classList.remove('active');
-        updateSyncBanner('File parchi (parchi.geojson) non trovato.', true);
-        hideSyncBanner(3500);
+        updateSyncBanner('File locale parchi.geojson non trovato.', true);
+        hideSyncBanner(3000);
         return;
       }
 
       parchiLayer = L.geoJSON(geoData, {
-        style: getStileParco,
+        style: (feature) => {
+          const props = (feature && feature.properties) || {};
+          const code = String(props.tipo || props.codice_euap || '').toUpperCase();
+          const isNazionale = code.includes('PNZ') || String(props.nome_gazze || '').toLowerCase().includes('nazionale');
+          return {
+            color: isNazionale ? '#15803d' : '#16a34a',
+            weight: isNazionale ? 2.2 : 1.6,
+            fillColor: isNazionale ? '#22c55e' : '#4ade80',
+            fillOpacity: 0.2
+          };
+        },
         onEachFeature: (feature, layer) => {
-          const props = feature.properties || {};
-          const nome = props.nome_gazze || props.name || 'Area Protetta';
-          const tipoCode = (props.tipo || '').toUpperCase();
-          const etichettaTipo =
-            tipoCode === 'PNZ'
-              ? 'Parco Nazionale'
-              : tipoCode === 'PNR'
-                ? 'Parco Regionale'
-                : tipoCode;
-          layer.bindPopup(
-            etichettaTipo
-              ? `<strong>🌲 ${nome}</strong><br><small>${etichettaTipo}</small>`
-              : `<strong>🌲 ${nome}</strong>`
-          );
+          const props = (feature && feature.properties) || {};
+          const nome = props.nome_gazze || props.denominazione || props.name || 'Area Protetta';
+          layer.bindPopup(`<strong>🌲 ${nome}</strong>`);
         }
       });
     }
@@ -873,129 +832,128 @@
     parchiLayer.addTo(mapInstance);
   }
 
-  /**
-   * Legenda Terreni & Specie Vocate completa per tutti i colori ISPRA 100K
-   */
-  function toggleLegendPanel(btnElement) {
-    let panel = document.getElementById('st-geology-legend-panel');
+  function refreshLegendOfflineStatus() {
+    const statusBox = document.getElementById('st-legend-offline-status');
+    if (!statusBox) return;
 
-    if (panel) {
-      isLegendVisible = !isLegendVisible;
-      panel.style.display = isLegendVisible ? 'flex' : 'none';
-      if (btnElement) btnElement.classList.toggle('active', isLegendVisible);
+    const cached = getSavedCachedRegions();
+    if (cached.length === 0) {
+      statusBox.textContent = 'Nessuna regione geologica scaricata offline';
+      return;
+    }
+    const names = cached.map((id) => REGION_LABELS[id] || id).join(', ');
+    statusBox.textContent = `✓ Geologia ${names} offline`;
+  }
+
+  function toggleLegendPanel() {
+    let modal = document.getElementById('st-geology-legend-modal');
+    if (modal) {
+      modal.style.display = modal.style.display === 'none' ? 'flex' : 'none';
+      if (modal.style.display === 'flex') {
+        refreshLegendOfflineStatus();
+      }
       return;
     }
 
-    isLegendVisible = true;
-    if (btnElement) btnElement.classList.toggle('active', true);
+    modal = document.createElement('div');
+    modal.id = 'st-geology-legend-modal';
+    modal.style.cssText = [
+      'position: fixed',
+      'inset: 0',
+      'z-index: 100000',
+      'background: rgba(0, 0, 0, 0.72)',
+      'display: flex',
+      'align-items: center',
+      'justify-content: center',
+      'padding: 14px',
+      'font-family: system-ui, -apple-system, sans-serif'
+    ].join(';');
 
-    const center = mapInstance ? mapInstance.getCenter() : { lat: 41.0732, lng: 14.3328 };
-    const currentRegionId = detectRegionFromCoords(center.lat, center.lng);
-    const currentRegionName = REGION_LABELS[currentRegionId] || 'Campania';
-    const isAlreadyCached = getSavedCachedRegions().includes(currentRegionId);
+    const regionOptionsHtml = Object.keys(REGION_LABELS)
+      .map((regId) => `<option value="${regId}">${REGION_LABELS[regId]}</option>`)
+      .join('');
 
-    const itemsHtml = ISPRA_LEGEND_ITEMS.map((item) => {
+    const cardsHtml = GEOLOGY_LEGEND_ITEMS.map((item) => {
+      const dotPattern = item.dotted
+        ? 'background-image: radial-gradient(rgba(0,0,0,0.42) 1.2px, transparent 1.2px); background-size: 5px 5px;'
+        : '';
       const badgesHtml = item.species
-        .map((sp) => {
-          const isStar = sp.startsWith('★');
-          return `<span class="st-species-pill ${isStar ? 'star' : ''}">${sp}</span>`;
-        })
+        .map(
+          (sp) => `
+          <span style="
+            display:inline-flex;align-items:center;gap:4px;
+            padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;
+            background:${sp.star ? 'rgba(250, 204, 21, 0.16)' : 'rgba(148, 163, 184, 0.16)'};
+            color:${sp.star ? '#fde047' : '#e2e8f0'};
+            border:1px solid ${sp.star ? 'rgba(250, 204, 21, 0.45)' : 'rgba(148, 163, 184, 0.35)'};
+          ">${sp.star ? '★ ' : ''}${sp.name}</span>
+        `
+        )
         .join('');
 
-      const swatchStyle =
-        item.pattern === 'dotted'
-          ? `background-color:${item.color};background-image:radial-gradient(rgba(0,0,0,0.45) 1.2px, transparent 1.2px);background-size:5px 5px;`
-          : `background:${item.color};`;
-
       return `
-        <div class="st-legend-soil-card">
-          <div class="st-legend-soil-head">
-            <span class="st-soil-swatch" style="${swatchStyle}"></span>
-            <span class="st-soil-title">${item.title}</span>
+        <div style="background:#141b14;border:1px solid #2b382b;border-radius:12px;padding:11px 12px;margin-bottom:9px;">
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:5px;">
+            <span style="display:inline-block;width:18px;height:18px;border-radius:5px;flex-shrink:0;background-color:${item.swatchBg};${dotPattern}border:1px solid rgba(255,255,255,0.4);"></span>
+            <strong style="font-size:12.5px;color:#f8fafc;line-height:1.25;">${item.title}</strong>
           </div>
-          <p class="st-soil-litho"><strong>Litologia:</strong> ${item.lithology}</p>
-          <p class="st-soil-desc"><strong>Suolo e pH:</strong> ${item.soil}</p>
-          <div class="st-soil-species">
-            <span class="st-species-label">Specie vocate:</span>
-            ${badgesHtml}
-          </div>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:3px;"><strong>Litologia:</strong> ${item.lithology}</div>
+          <div style="font-size:11.5px;color:#9cb39e;margin-bottom:7px;"><strong>Suolo &amp; pH:</strong> ${item.soil}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">${badgesHtml}</div>
         </div>
       `;
     }).join('');
 
-    const regionOptionsHtml = Object.keys(REGION_LABELS)
-      .map(
-        (k) =>
-          `<option value="${k}" ${k === currentRegionId ? 'selected' : ''}>${REGION_LABELS[k]}</option>`
-      )
-      .join('');
-
-    panel = document.createElement('div');
-    panel.id = 'st-geology-legend-panel';
-    panel.className = 'st-legend-modal-card';
-
-    panel.innerHTML = `
-      <div class="st-legend-modal-header">
-        <div>
-          <div class="st-legend-modal-title">Legenda Terreni & Specie Vocate</div>
+    modal.innerHTML = `
+      <div style="background:#182018;border:1px solid #385138;border-radius:16px;width:100%;max-width:440px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.8);color:#f8fafc;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid #2b382b;background:#121812;">
+          <strong style="font-size:14.5px;color:#e8f5e9;">🪨 Legenda Terreni &amp; Specie Vocate</strong>
+          <button type="button" id="st-close-legend-btn" style="background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;border-radius:8px;padding:5px 10px;font-weight:700;font-size:12px;cursor:pointer;">✕ Chiudi</button>
         </div>
-        <button type="button" id="st-close-legend-inner" class="st-legend-close-pill">✕ Chiudi</button>
-      </div>
 
-      <div class="st-legend-offline-box">
-        <div id="st-legend-offline-status" class="st-offline-status-line" style="color:${isAlreadyCached ? '#4ade80' : '#fbbf24'};">
-          ${isAlreadyCached ? `✓ Geologia ${currentRegionName} offline (Zoom 10–12)` : `Geologia ${currentRegionName} non ancora scaricata`}
+        <div style="padding:12px 16px;background:#112316;border-bottom:1px solid #23472d;">
+          <div id="st-legend-offline-status" style="font-size:12px;font-weight:700;color:#4ade80;margin-bottom:8px;"></div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="st-legend-region-select" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid #385138;background:#0f1710;color:#f8fafc;font-size:12.5px;">
+              ${regionOptionsHtml}
+            </select>
+            <button type="button" id="st-legend-download-btn" style="padding:8px 12px;border-radius:8px;border:1px solid #22c55e;background:#15803d;color:#ffffff;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;">
+              ⬇️ Scarica
+            </button>
+          </div>
         </div>
-        <div class="st-legend-offline-actions">
-          <select id="st-legend-region-select" class="st-legend-region-select" aria-label="Regione da scaricare">
-            ${regionOptionsHtml}
-          </select>
-          <button type="button" id="st-legend-download-region-btn" class="st-offline-action-btn">
-            ${isAlreadyCached ? `Aggiorna ${currentRegionName} offline` : `Scarica ${currentRegionName} offline`}
-          </button>
-        </div>
-      </div>
 
-      <div class="st-legend-scroll-body">
-        ${itemsHtml}
+        <div style="padding:12px 14px;overflow-y:auto;flex:1;">
+          ${cardsHtml}
+        </div>
       </div>
     `;
 
-    const container = document.getElementById('st-geology-fullscreen-modal');
-    if (container) {
-      container.appendChild(panel);
+    document.body.appendChild(modal);
+    refreshLegendOfflineStatus();
 
-      const closeInner = document.getElementById('st-close-legend-inner');
-      if (closeInner) {
-        closeInner.addEventListener('click', () => {
-          isLegendVisible = false;
-          panel.style.display = 'none';
-          if (btnElement) btnElement.classList.remove('active');
-        });
+    const closeBtn = document.getElementById('st-close-legend-btn');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        modal.style.display = 'none';
+      });
+    }
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.style.display = 'none';
       }
+    });
 
-      const regSelect = document.getElementById('st-legend-region-select');
-      const dlBtn = document.getElementById('st-legend-download-region-btn');
-
-      if (regSelect) {
-        regSelect.addEventListener('change', () => {
-          refreshLegendOfflineStatus(regSelect.value);
-        });
-      }
-
-      if (dlBtn) {
-        dlBtn.addEventListener('click', () => {
-          const chosenReg = regSelect ? regSelect.value : currentRegionId;
-          const already = getSavedCachedRegions().includes(chosenReg);
-          downloadRegionsGeologiaOffline([chosenReg], already);
-        });
-      }
+    const dlBtn = document.getElementById('st-legend-download-btn');
+    const regSelect = document.getElementById('st-legend-region-select');
+    if (dlBtn && regSelect) {
+      dlBtn.addEventListener('click', () => {
+        downloadRegionsGeologiaOffline([regSelect.value]);
+      });
     }
   }
 
-  /**
-   * Inietta gli stili CSS fedeli al tema scuro dorato/verde di SmartTrufflePath
-   */
   function injectGeologyModalStyles() {
     if (document.getElementById('st-geology-map-styles')) return;
 
@@ -1008,19 +966,19 @@
         width: 100vw;
         height: 100vh;
         z-index: 99990;
-        background: #121712;
+        background: #0f172a;
         display: flex;
         flex-direction: column;
         font-family: system-ui, -apple-system, sans-serif;
       }
-      .st-geo-app-header {
-        background: #161d16;
-        border-bottom: 1px solid #2d382d;
+      .st-geo-header {
+        background: #141a14;
+        border-bottom: 1px solid #2a362a;
         padding: 10px 12px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
+        gap: 10px;
         z-index: 1002;
       }
       .st-geo-header-info {
@@ -1028,27 +986,27 @@
         flex: 1;
       }
       .st-geo-header-title {
-        color: #facc15;
         font-size: 14px;
         font-weight: 700;
+        color: #facc15;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .st-geo-header-sub {
-        color: #d1d5db;
-        font-size: 12px;
+        font-size: 11.5px;
+        color: #cbd5e1;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
         margin-top: 2px;
       }
-      .st-geo-close-top-btn {
-        background: #6b211f;
-        color: #fef2f2;
+      .st-geo-close-btn {
+        background: #5c1919;
+        color: #fecaca;
         border: 1px solid #991b1b;
         border-radius: 10px;
-        padding: 8px 14px;
+        padding: 8px 13px;
         font-size: 13px;
         font-weight: 700;
         cursor: pointer;
@@ -1069,33 +1027,37 @@
         display: none !important;
       }
       #st-geology-leaflet-box .leaflet-top.leaflet-left .leaflet-control-zoom {
-        border: 1px solid #3f4d3f;
+        border: 1px solid #334155;
         border-radius: 10px;
         overflow: hidden;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 4px 14px rgba(0,0,0,0.45);
       }
       #st-geology-leaflet-box .leaflet-top.leaflet-left .leaflet-control-zoom a {
-        background: rgba(22, 29, 22, 0.94);
-        color: #facc15;
-        border-bottom: 1px solid #3f4d3f;
+        background: rgba(20, 26, 20, 0.92);
+        color: #f8fafc;
+        border-bottom-color: #334155;
+        width: 34px;
+        height: 34px;
+        line-height: 34px;
+        font-weight: 700;
       }
       .st-geo-recenter-btn {
         position: absolute;
-        top: 84px;
+        top: 92px;
         left: 10px;
         z-index: 1001;
-        background: rgba(22, 29, 22, 0.94);
-        color: #facc15;
-        border: 1px solid #655318;
+        width: 36px;
+        height: 36px;
         border-radius: 10px;
-        padding: 7px 10px;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
+        background: rgba(20, 26, 20, 0.92);
+        color: #f8fafc;
+        border: 1px solid #334155;
+        font-size: 16px;
         display: flex;
         align-items: center;
-        gap: 4px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.45);
       }
       .st-geo-right-stack {
         position: absolute;
@@ -1104,277 +1066,55 @@
         z-index: 1001;
         display: flex;
         flex-direction: column;
-        align-items: stretch;
         gap: 8px;
       }
       .st-geo-pill-btn {
-        background: rgba(22, 29, 22, 0.94);
-        color: #f3f4f6;
-        border: 1px solid #3f4d3f;
-        border-radius: 12px;
+        background: rgba(20, 26, 20, 0.92);
+        color: #f8fafc;
+        border: 1px solid #384638;
+        border-radius: 10px;
         padding: 9px 14px;
         font-size: 13px;
         font-weight: 700;
         cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        text-align: left;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.45);
       }
       .st-geo-pill-btn.active {
-        background: #1b2e1b;
+        background: #14532d;
         border-color: #4ade80;
-        color: #86efac;
+        color: #dcfce7;
       }
-      #st-btn-legenda {
-        color: #facc15;
-        border-color: #655318;
-      }
-      .st-legend-modal-card {
-        position: absolute;
-        left: 10px;
-        right: 10px;
-        bottom: 66px;
-        top: 108px;
-        max-width: 460px;
-        margin: 0 auto;
-        z-index: 1003;
-        background: rgba(20, 26, 20, 0.98);
-        border: 1px solid #3f4d3f;
-        border-radius: 16px;
-        display: flex;
-        flex-direction: column;
-        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
-        overflow: hidden;
-      }
-      .st-legend-modal-header {
-        padding: 12px 14px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        border-bottom: 1px solid #2d382d;
-      }
-      .st-legend-modal-title {
-        color: #facc15;
-        font-size: 15px;
-        font-weight: 700;
-      }
-      .st-legend-close-pill {
-        background: #262e26;
-        color: #e5e7eb;
-        border: 1px solid #4b5563;
-        border-radius: 8px;
-        padding: 6px 10px;
-        font-size: 12px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      .st-legend-offline-box {
-        margin: 10px 12px 6px 12px;
-        padding: 10px 12px;
-        background: #182318;
-        border: 1px solid #2e442e;
-        border-radius: 12px;
-      }
-      .st-offline-status-line {
-        font-size: 13px;
-        font-weight: 700;
-        margin-bottom: 8px;
-      }
-      .st-legend-offline-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .st-legend-region-select {
-        background: #121812;
-        color: #f3f4f6;
-        border: 1px solid #4b5563;
-        border-radius: 8px;
-        padding: 6px 8px;
-        font-size: 12.5px;
-        font-weight: 600;
-      }
-      .st-offline-action-btn {
-        background: #1f291f;
-        color: #facc15;
-        border: 1px solid #856b1b;
-        border-radius: 8px;
-        padding: 6px 12px;
-        font-size: 12.5px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      .st-legend-scroll-body {
-        padding: 8px 12px 14px 12px;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-      .st-legend-soil-card {
-        background: #1b221b;
-        border: 1px solid #303b30;
-        border-radius: 12px;
-        padding: 10px 12px;
-      }
-      .st-legend-soil-head {
-        display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        margin-bottom: 6px;
-      }
-      .st-soil-swatch {
-        width: 16px;
-        height: 16px;
-        border-radius: 4px;
-        flex-shrink: 0;
-        margin-top: 2px;
-        border: 1px solid rgba(255, 255, 255, 0.35);
-      }
-      .st-soil-title {
-        color: #f9fafb;
-        font-size: 13.5px;
-        font-weight: 700;
-        line-height: 1.3;
-      }
-      .st-soil-litho {
-        margin: 0 0 4px 0;
-        color: #e5e7eb;
-        font-size: 12px;
-        line-height: 1.35;
-      }
-      .st-soil-desc {
-        margin: 0 0 8px 0;
-        color: #cbd5e1;
-        font-size: 12px;
-        line-height: 1.35;
-      }
-      .st-soil-species {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      .st-species-label {
-        color: #9ca3af;
-        font-size: 11.5px;
-      }
-      .st-species-pill {
-        background: #262e26;
-        color: #e5e7eb;
-        border: 1px solid #3f4a3f;
-        border-radius: 999px;
-        padding: 3px 9px;
-        font-size: 11.5px;
-        font-weight: 600;
-      }
-      .st-species-pill.star {
-        background: #2c2814;
-        color: #facc15;
-        border-color: #856b1b;
+      .st-geo-legend-btn {
+        color: #fde047;
       }
       .st-geo-bottombar {
         position: absolute;
-        bottom: 14px;
-        left: 10px;
-        right: 10px;
-        max-width: 440px;
-        margin: 0 auto;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
         z-index: 1001;
-        background: rgba(22, 29, 22, 0.95);
-        border: 1px solid #3f4d3f;
-        border-radius: 12px;
-        padding: 9px 14px;
+        background: rgba(20, 26, 20, 0.94);
+        border: 1px solid #384638;
+        border-radius: 14px;
+        padding: 10px 16px;
         display: flex;
         align-items: center;
-        gap: 10px;
-        color: #f3f4f6;
+        gap: 12px;
+        color: #f8fafc;
         font-size: 13px;
         font-weight: 700;
+        width: min(92vw, 400px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.55);
       }
       .st-geo-bottombar input[type="range"] {
         flex: 1;
         accent-color: #facc15;
       }
-      #st-geo-opacity-val {
-        color: #facc15;
-      }
-      #st-open-geology-map-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        width: 100%;
-        margin-top: 12px;
-        padding: 12px 16px;
-        border-radius: 10px;
-        border: 1px solid #65a30d;
-        background: linear-gradient(135deg, #365314 0%, #3f6212 100%);
-        color: #ecfccb;
-        font-weight: 700;
-        font-size: 14px;
-        cursor: pointer;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-      }
     `;
     document.head.appendChild(style);
   }
 
-  /**
-   * Inietta il pulsante nella scheda "Identikit terreno, geologia e quota"
-   */
-  function ensureGeologyTriggerButton() {
-    if (document.getElementById('st-open-geology-map-btn')) return;
-
-    const candidates = document.querySelectorAll('div, section, article, aside');
-    let targetCard = null;
-
-    for (let i = 0; i < candidates.length; i += 1) {
-      const el = candidates[i];
-      const text = (el.textContent || '').toLowerCase();
-      if (
-        text.includes('identikit terreno, geologia e quota') &&
-        text.includes('geologia e pedologia') &&
-        el.querySelectorAll('div, section').length < 15
-      ) {
-        targetCard = el;
-      }
-    }
-
-    if (!targetCard) return;
-
-    injectGeologyModalStyles();
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'st-open-geology-map-btn';
-    btn.dataset.action = 'apriMappaGeologica';
-    btn.innerHTML = '<span>🗺️ Apri Mappa Geologica (ISPRA 100K)</span>';
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      openGeologyMapModal();
-    });
-
-    targetCard.appendChild(btn);
-  }
-
-  function startUiObserver() {
-    ensureGeologyTriggerButton();
-
-    if (typeof MutationObserver !== 'undefined') {
-      const observer = new MutationObserver(() => {
-        ensureGeologyTriggerButton();
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
-  }
-
-  /**
-   * Chiude e distrugge pulitamente l'istanza della mappa full-screen
-   */
   function closeGeologyMapModal() {
     if (mapInstance) {
       mapInstance.remove();
@@ -1386,7 +1126,9 @@
     confiniLayer = null;
     isParchiVisible = false;
     isConfiniVisible = false;
-    isLegendVisible = false;
+
+    const legendModal = document.getElementById('st-geology-legend-modal');
+    if (legendModal) legendModal.remove();
 
     const modal = document.getElementById('st-geology-fullscreen-modal');
     if (modal) {
@@ -1394,9 +1136,6 @@
     }
   }
 
-  /**
-   * Apre la mappa geologica full-screen (100vw x 100vh) con tutti gli zoom disponibili
-   */
   function openGeologyMapModal() {
     const L = window.L;
     if (!L) {
@@ -1409,31 +1148,31 @@
     injectGeologyModalStyles();
 
     const target = resolveTargetCoords();
-    const speciesLabel = getActiveSpeciesLabel();
+    const activeSpecies = getActiveSpeciesLabel();
 
     const modal = document.createElement('div');
     modal.id = 'st-geology-fullscreen-modal';
 
     modal.innerHTML = `
-      <div class="st-geo-app-header">
+      <div class="st-geo-header">
         <div class="st-geo-header-info">
           <div class="st-geo-header-title">Carta Geologica · 📍 ${target.label}</div>
-          <div class="st-geo-header-sub">Specie: ${speciesLabel}</div>
+          <div class="st-geo-header-sub">Specie: ${activeSpecies}</div>
         </div>
-        <button type="button" id="st-btn-close-geo" class="st-geo-close-top-btn">✕ Chiudi</button>
+        <button type="button" id="st-btn-close-geo" class="st-geo-close-btn">✕ Chiudi</button>
       </div>
       <div class="st-geo-map-wrapper">
         <div id="st-geology-leaflet-box"></div>
         <button type="button" id="st-btn-recenter-geo" class="st-geo-recenter-btn" title="Centra posizione">🎯</button>
         <div class="st-geo-right-stack">
-          <button type="button" id="st-btn-parchi" class="st-geo-pill-btn"><span class="st-ico">🌲</span> Parchi: OFF</button>
-          <button type="button" id="st-btn-confini" class="st-geo-pill-btn"><span class="st-ico">🗺️</span> Confini: OFF</button>
-          <button type="button" id="st-btn-legenda" class="st-geo-pill-btn"><span class="st-ico">☷</span> Legenda</button>
+          <button type="button" id="st-btn-parchi" class="st-geo-pill-btn">🌲 Parchi: OFF</button>
+          <button type="button" id="st-btn-confini" class="st-geo-pill-btn">🗺️ Confini: OFF</button>
+          <button type="button" id="st-btn-legenda" class="st-geo-pill-btn st-geo-legend-btn">☷ Legenda</button>
         </div>
         <div class="st-geo-bottombar">
           <span>Geologia:</span>
-          <input type="range" id="st-geo-opacity-slider" min="0" max="1" step="0.02" value="${currentOpacity}">
-          <span id="st-geo-opacity-val">${Math.round(currentOpacity * 100)}%</span>
+          <input type="range" id="st-geo-opacity-slider" min="0" max="1" step="0.05" value="${currentOpacity}">
+          <span id="st-geo-opacity-val" style="color:#facc15;">${Math.round(currentOpacity * 100)}%</span>
         </div>
       </div>
     `;
@@ -1445,47 +1184,37 @@
       zoom: 12,
       minZoom: 6,
       maxZoom: 18,
-      zoomControl: true,
-      attributionControl: false
+      zoomControl: true
     });
+
+    // Impedisce a hook esterni di aggiungere controlli duplicati
     mapInstance._confiniRegionaliCollegati = true;
     mapInstance._parchiNazionaliCollegati = true;
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      minZoom: 6,
-      maxZoom: 18,
-      attribution: ''
-    }).addTo(mapInstance);
+    // Base cartografica OpenTopoMap (con curve di livello e quote) cache-first
+    const topoBaseLayer = createCachedTopoBaseLayer();
+    topoBaseLayer.addTo(mapInstance);
 
+    // Layer geologico ISPRA 1:100.000 cache-first
     ispLayerInstance = createCachedIspraLayer(currentOpacity);
     ispLayerInstance.addTo(mapInstance);
 
+    // Marker posizione target
     targetMarker = L.marker([target.lat, target.lng]).addTo(mapInstance);
     targetMarker.bindPopup(target.label);
 
     if (target.source === 'current_gps') {
-      syncLiveGpsPosition(false);
+      syncLiveGpsPosition();
     }
 
-    const btnRecenter = document.getElementById('st-btn-recenter-geo');
     const btnParchi = document.getElementById('st-btn-parchi');
     const btnConfini = document.getElementById('st-btn-confini');
     const btnLegenda = document.getElementById('st-btn-legenda');
     const btnClose = document.getElementById('st-btn-close-geo');
+    const btnRecenter = document.getElementById('st-btn-recenter-geo');
     const sliderOpacity = document.getElementById('st-geo-opacity-slider');
     const labelOpacity = document.getElementById('st-geo-opacity-val');
 
-    if (btnRecenter) {
-      btnRecenter.addEventListener('click', () => {
-        const latest = resolveTargetCoords();
-        if (mapInstance) {
-          mapInstance.setView([latest.lat, latest.lng], mapInstance.getZoom());
-        }
-        if (latest.source === 'current_gps') {
-          syncLiveGpsPosition(true);
-        }
-      });
-    }
     if (btnParchi) {
       btnParchi.addEventListener('click', () => toggleParchiLayer(btnParchi));
     }
@@ -1493,10 +1222,24 @@
       btnConfini.addEventListener('click', () => toggleConfiniLayer(btnConfini));
     }
     if (btnLegenda) {
-      btnLegenda.addEventListener('click', () => toggleLegendPanel(btnLegenda));
+      btnLegenda.addEventListener('click', toggleLegendPanel);
     }
     if (btnClose) {
       btnClose.addEventListener('click', closeGeologyMapModal);
+    }
+    if (btnRecenter) {
+      btnRecenter.addEventListener('click', () => {
+        const latest = resolveTargetCoords();
+        if (mapInstance) {
+          mapInstance.setView([latest.lat, latest.lng], mapInstance.getZoom());
+        }
+        if (targetMarker) {
+          targetMarker.setLatLng([latest.lat, latest.lng]);
+        }
+        if (latest.source === 'current_gps') {
+          syncLiveGpsPosition();
+        }
+      });
     }
     if (sliderOpacity) {
       sliderOpacity.addEventListener('input', (e) => {
@@ -1511,25 +1254,73 @@
     }
   }
 
-  function initGeologyModule() {
+  function injectOpenMapButtonInIdentikitCard() {
+    if (document.getElementById('st-open-geology-map-btn')) return;
+
+    const headings = document.querySelectorAll('h2, h3, h4, .card-title, .section-title');
+    let targetCard = null;
+
+    headings.forEach((h) => {
+      const txt = (h.textContent || '').toLowerCase();
+      if (txt.includes('identikit terreno') || txt.includes('geologia e quota')) {
+        targetCard = h.closest('.card, .panel, .box, section, div') || h.parentElement;
+      }
+    });
+
+    if (!targetCard) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'st-open-geology-map-btn';
+    btn.textContent = '🗺️ Apri Carta Geologica (ISPRA 100K)';
+    btn.style.cssText = [
+      'margin-top: 12px',
+      'width: 100%',
+      'padding: 11px 14px',
+      'border-radius: 10px',
+      'border: 1px solid #385138',
+      'background: linear-gradient(135deg, #1b2e1b 0%, #243c24 100%)',
+      'color: #fde047',
+      'font-size: 13.5px',
+      'font-weight: 700',
+      'cursor: pointer',
+      'display: flex',
+      'align-items: center',
+      'justify-content: center',
+      'gap: 8px'
+    ].join(';');
+
+    btn.addEventListener('click', openGeologyMapModal);
+    targetCard.appendChild(btn);
+  }
+
+  function initObservers() {
     bindOfflineDownloadInterceptor();
-    startUiObserver();
+    injectOpenMapButtonInIdentikitCard();
+
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      const observer = new MutationObserver(() => {
+        injectOpenMapButtonInIdentikitCard();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initGeologyModule);
+    document.addEventListener('DOMContentLoaded', initObservers);
   } else {
-    initGeologyModule();
+    initObservers();
   }
 
+  window.openGeologyMapModal = openGeologyMapModal;
+  window.openForecastGeologyMap = openGeologyMapModal;
   window.SmartTruffleGeologyMap = {
     open: openGeologyMapModal,
     close: closeGeologyMapModal,
     downloadRegions: downloadRegionsGeologiaOffline,
     getCachedRegions: getSavedCachedRegions,
     resolveTargetCoords: resolveTargetCoords,
-    createCachedIspraLayer: createCachedIspraLayer
+    createCachedIspraLayer: createCachedIspraLayer,
+    createCachedTopoBaseLayer: createCachedTopoBaseLayer
   };
-  window.openGeologyMapModal = openGeologyMapModal;
-  window.openForecastGeologyMap = openGeologyMapModal;
 })();
