@@ -3,14 +3,14 @@
  * File: js/forecast-geology-map.js (da copiare anche in public/js/forecast-geology-map.js)
  *
  * Caratteristiche:
+ * - Iniezione affidabile del pulsante "🗺️ Apri Carta Geologica (ISPRA 100K)" nella scheda
+ *   "Identikit terreno, geologia e quota" (anche se l'intestazione è un div/strong/span e
+ *   non un tag h2-h4).
  * - Base cartografica OpenTopoMap (`https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png`)
- *   con curva di livello, quote altimetriche e rilievi, caricata prioritariamente
- *   dalla cache offline `smarttruffle-map-offline`.
+ *   con curve di livello e quote altimetriche, caricata prioritariamente dalla cache offline
+ *   `smarttruffle-map-offline`.
  * - Sovrapposizione geologica ISPRA 1:100.000 cache-first (`smarttruffle-map-offline`)
  *   con tutti i livelli di zoom (6–18) e `maxNativeZoom` anti-tessere bianche.
- * - Header dedicato con specie attiva, controlli Parchi/Confini locali (./limits_IT_regions.geojson.txt
- *   e ./parchi.geojson), Legenda Terreni & Specie Vocate con download regioni e nota ecotoni
- *   per il Bianco Pregiato, più slider opacità geologia.
  */
 
 (function () {
@@ -23,7 +23,6 @@
   const OPENTOPO_URL_TEMPLATE = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
   const OPENTOPO_SUBDOMAINS = ['a', 'b', 'c'];
 
-  // Bounding Box geografici [minLat, minLng, maxLat, maxLng] per le regioni italiane
   const ITALIAN_REGIONS_BBOX = {
     abruzzo: [41.68, 13.01, 42.90, 14.79],
     basilicata: [39.89, 15.33, 41.14, 16.87],
@@ -70,7 +69,6 @@
     veneto: 'Veneto'
   };
 
-  // Legenda litostratigrafica e pedologica completa ISPRA 1:100.000
   const GEOLOGY_LEGEND_ITEMS = [
     {
       title: 'Verde Chiaro / Verde Brillante — Marne, Argille Marnose e Flysch',
@@ -534,10 +532,6 @@
     );
   }
 
-  /**
-   * Crea il base layer OpenTopoMap con curve di livello e quote, leggendo
-   * prioritariamente dalla cache offline `smarttruffle-map-offline`
-   */
   function createCachedTopoBaseLayer() {
     const L = window.L;
 
@@ -621,10 +615,6 @@
     });
   }
 
-  /**
-   * Crea il layer geologico ISPRA 1:100.000 ottimizzato con lettura prioritaria
-   * dalla cache `smarttruffle-map-offline`
-   */
   function createCachedIspraLayer(opacity) {
     const L = window.L;
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -692,9 +682,6 @@
     });
   }
 
-  /**
-   * Cerca dati GeoJSON solo localmente (window.*, ./limits_IT_regions.geojson.txt, ./parchi.geojson, ./data/)
-   */
   async function loadLocalGeoJson(windowKeys, localPaths) {
     for (let i = 0; i < windowKeys.length; i += 1) {
       const key = windowKeys[i];
@@ -1187,19 +1174,15 @@
       zoomControl: true
     });
 
-    // Impedisce a hook esterni di aggiungere controlli duplicati
     mapInstance._confiniRegionaliCollegati = true;
     mapInstance._parchiNazionaliCollegati = true;
 
-    // Base cartografica OpenTopoMap (con curve di livello e quote) cache-first
     const topoBaseLayer = createCachedTopoBaseLayer();
     topoBaseLayer.addTo(mapInstance);
 
-    // Layer geologico ISPRA 1:100.000 cache-first
     ispLayerInstance = createCachedIspraLayer(currentOpacity);
     ispLayerInstance.addTo(mapInstance);
 
-    // Marker posizione target
     targetMarker = L.marker([target.lat, target.lng]).addTo(mapInstance);
     targetMarker.bindPopup(target.label);
 
@@ -1254,29 +1237,60 @@
     }
   }
 
+  /**
+   * Inserisce in modo affidabile il pulsante "🗺️ Apri Carta Geologica (ISPRA 100K)"
+   * nella scheda "Identikit terreno, geologia e quota", indipendentemente dal tag HTML
+   * usato per il titolo (h2, h3, div, strong, span)
+   */
   function injectOpenMapButtonInIdentikitCard() {
     if (document.getElementById('st-open-geology-map-btn')) return;
 
-    const headings = document.querySelectorAll('h2, h3, h4, .card-title, .section-title');
-    let targetCard = null;
+    const root = document.getElementById('active-module-view') || document.body;
+    if (!root) return;
 
-    headings.forEach((h) => {
-      const txt = (h.textContent || '').toLowerCase();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    let titleElement = null;
+    let node = walker.nextNode();
+
+    while (node) {
+      const txt = (node.nodeValue || '').toLowerCase();
       if (txt.includes('identikit terreno') || txt.includes('geologia e quota')) {
-        targetCard = h.closest('.card, .panel, .box, section, div') || h.parentElement;
+        titleElement = node.parentElement;
+        break;
       }
-    });
+      node = walker.nextNode();
+    }
 
-    if (!targetCard) return;
+    if (!titleElement) return;
+
+    // Risale fino al contenitore diretto della scheda "Identikit terreno..."
+    let targetCard = titleElement.closest('.module-card, .card, .panel, .box, section');
+    if (!targetCard) {
+      let current = titleElement;
+      while (current && current !== root) {
+        const fullTxt = (current.textContent || '').toLowerCase();
+        if (fullTxt.includes('fascia di quota') && fullTxt.includes('piante e micro-ambiente')) {
+          targetCard = current;
+          break;
+        }
+        current = current.parentElement;
+      }
+    }
+
+    if (!targetCard) {
+      targetCard = titleElement.parentElement;
+    }
+
+    if (!targetCard || targetCard.querySelector('#st-open-geology-map-btn')) return;
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'st-open-geology-map-btn';
     btn.textContent = '🗺️ Apri Carta Geologica (ISPRA 100K)';
     btn.style.cssText = [
-      'margin-top: 12px',
+      'margin-top: 14px',
       'width: 100%',
-      'padding: 11px 14px',
+      'padding: 12px 14px',
       'border-radius: 10px',
       'border: 1px solid #385138',
       'background: linear-gradient(135deg, #1b2e1b 0%, #243c24 100%)',
@@ -1287,7 +1301,8 @@
       'display: flex',
       'align-items: center',
       'justify-content: center',
-      'gap: 8px'
+      'gap: 8px',
+      'box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35)'
     ].join(';');
 
     btn.addEventListener('click', openGeologyMapModal);
