@@ -36,6 +36,7 @@ const LOCAL_ASSETS = [
   './js/forecast-geology-map.js',
   './js/geology-poi-overlay.js',
   './js/poi-list-sync.js',
+  './js/visit-poi-enhancer.js',
   './js/poi-altitude-manager.js',
   './js/map-geology-explore-poi.js',
   './js/app.js',
